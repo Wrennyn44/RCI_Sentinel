@@ -1,0 +1,1189 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Report Incident — Sentinel{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'campus-geolocator.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<!-- ── LAYOUT ── -->
+<div class="dash-layout livemap-layout">
+  {% include 'components/sidebar.html' with sidebar_incidents_badge=active_incidents_count %}
+
+  <div class="dash-main">
+    {% include 'components/topbar.html' %}
+
+    <div class="dash-content livemap-content">
+
+      <!-- Reporter prompt banner -->
+      <div class="reporter-banner">
+        <div class="reporter-banner-left">
+          <span class="reporter-banner-dot"></span>
+          <span class="reporter-banner-text">SELECT A LOCATION ON THE MAP TO FILE AN INCIDENT REPORT</span>
+        </div>
+        <div class="reporter-banner-right">
+          <span class="reporter-banner-hint">
+            <span class="material-symbols-outlined mi-14" aria-hidden="true">info</span>
+            Click any marker or tap "+" to add a new report
+          </span>
+        </div>
+      </div>
+
+      <div class="dash-mid-row livemap-row">
+        <div class="dash-panel dash-panel-map reveal livemap-panel">
+          <div class="panel-header">
+            <span class="panel-title">CAMPUS MAP — INCIDENT REPORTING</span>
+            <div class="panel-header-actions">
+              <span class="panel-live-tag"><span class="dot-live"></span> LIVE</span>
+              <button class="panel-btn" id="addReportBtn">
+                <span class="material-symbols-outlined mi-14" aria-hidden="true">add</span>
+                NEW REPORT
+              </button>
+            </div>
+          </div>
+
+          <div class="gis-workspace" id="reportMapContainer">
+            <!-- Left: MapLibre GL JS Interactive Map -->
+            <div class="gis-map-card">
+              <div class="gis-map-toolbar">
+                <div class="gis-search-wrap">
+                  <div class="gis-search-input-row">
+                    <span class="material-symbols-outlined mi-16" aria-hidden="true">search</span>
+                    <input type="text" class="gis-search-input" id="reportMapSearch"
+                           placeholder="Search building, room, or area..." autocomplete="off">
+                  </div>
+                  <div class="gis-search-results" id="reportSearchResults"></div>
+                </div>
+                <button type="button" class="gis-tool-btn primary" id="reportGpsBtn" title="Use My Current Location">
+                  <span class="material-symbols-outlined mi-16" aria-hidden="true">my_location</span>
+                  <span class="gis-btn-text">Use My Location</span>
+                </button>
+                <button type="button" class="gis-tool-btn" id="reportResetViewBtn" title="Reset Campus View">
+                  <span class="material-symbols-outlined mi-16" aria-hidden="true">center_focus_strong</span>
+                  <span class="gis-btn-text">Campus</span>
+                </button>
+              </div>
+
+              <div class="gis-map-viewport">
+                <div id="reportMapCanvas" class="gis-map-canvas" data-campus-image="{% static 'images/campus-map.png' %}"></div>
+                <div class="gis-map-fallback" id="reportMapFallback">
+                  Interactive MapLibre map could not load. Use the Campus Reference or Building Floor Locator on the right.
+                </div>
+                <div class="gis-map-overlay-hint" id="mapClickHint">
+                  <span class="material-symbols-outlined mi-14" aria-hidden="true">touch_app</span>
+                  Click map to pin • Drag pin to refine
+                </div>
+              </div>
+
+              <div class="gis-coords-bar">
+                <div class="gis-coords-group">
+                  <span class="gis-coord-pill">LAT <strong id="reportCoordLat">—</strong></span>
+                  <span class="gis-coord-pill">LNG <strong id="reportCoordLng">—</strong></span>
+                  <span class="gis-coord-pill gis-yaxis-pill" title="Vertical floor axis (up/down)">
+                    Y-AXIS <strong id="reportCoordY">—</strong>
+                    <span class="gis-yaxis-controls">
+                      <button type="button" class="gis-yaxis-btn" id="reportYUpBtn" title="Move Up One Floor" aria-label="Move Up One Floor">▲</button>
+                      <button type="button" class="gis-yaxis-btn" id="reportYDownBtn" title="Move Down One Floor" aria-label="Move Down One Floor">▼</button>
+                    </span>
+                  </span>
+                  <span class="gis-method-badge" id="reportMethodBadge">Unset</span>
+                </div>
+                <div class="gis-coords-group">
+                  <span class="gis-coord-pill" id="reportBuildingBadge">Campus Map</span>
+                  <span class="gis-floor-pill" id="reportFloorBadge">No Floor</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Preserved Campus Reference + Isometric Building Floor Locator -->
+            <div class="gis-context-panel">
+              <div class="gis-side-card">
+                <div class="gis-card-head">
+                  <span class="gis-card-title">
+                    <span class="material-symbols-outlined mi-16" aria-hidden="true">map</span>
+                    CAMPUS REFERENCE
+                  </span>
+                  <span class="gis-card-badge">Click building</span>
+                </div>
+                <div class="gis-campus-ref-wrap" id="campusMapReport">
+                  <img src="{% static 'images/campus-map.png' %}" alt="Campus map"
+                       class="campus-map-image" id="campusMapImg" draggable="false">
+                  <div class="gis-campus-hotspots" id="reportCampusHotspots"></div>
+                </div>
+                <div class="gis-ref-caption">
+                  Select a building on the campus layout to center the MapLibre map, then configure the floor and room inside the report details.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="map-legend" style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 12px;">
+            <span class="legend-item"><span class="legend-dot danger"></span>Fire</span>
+            <span class="legend-item"><span class="legend-dot gold"></span>Medical</span>
+            <span class="legend-item"><span class="legend-dot sec"></span>Security</span>
+            <span class="legend-item"><span class="legend-dot accident"></span>Accident</span>
+          </div>
+          {{ dashboard_active_incidents|json_script:"dashboard-active-incidents" }}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     REPORT DRAWER
+══════════════════════════════════════════════════════════════ -->
+<div class="report-drawer-overlay" id="reportDrawerOverlay"></div>
+
+<div class="report-drawer" id="reportDrawer">
+
+  <div class="drawer-topbar">
+    <div class="drawer-topbar-left">
+      <div class="drawer-topbar-icon">
+        <span class="material-symbols-outlined mi-16" aria-hidden="true">emergency</span>
+      </div>
+      <div>
+        <div class="drawer-title">FILE INCIDENT REPORT</div>
+        <div class="drawer-sub" id="drawerLocationSub">Select a location on the map</div>
+      </div>
+    </div>
+    <button class="drawer-close-btn" id="drawerCloseBtn" title="Close" aria-label="Close">
+      <span class="material-symbols-outlined mi-16" aria-hidden="true">close</span>
+    </button>
+  </div>
+
+  <div class="drawer-steps">
+    <div class="drawer-step active" data-step="1">
+      <span class="step-circle">1</span><span class="step-label">Type</span>
+    </div>
+    <div class="drawer-step-line"></div>
+    <div class="drawer-step" data-step="2">
+      <span class="step-circle">2</span><span class="step-label">Details</span>
+    </div>
+    <div class="drawer-step-line"></div>
+    <div class="drawer-step" data-step="3">
+      <span class="step-circle">3</span><span class="step-label">Confirm</span>
+    </div>
+  </div>
+
+  <div class="drawer-body" id="drawerBody">
+
+    <!-- STEP 1: Incident Type -->
+    <div class="drawer-section" id="drawerStep1">
+      <div class="drawer-section-label">INCIDENT TYPE <span style="color:var(--muted);font-weight:400;">(Select one or more)</span></div>
+      <div class="incident-type-grid">
+        <button class="incident-type-card" data-type="fire" onclick="selectIncidentType(this,'fire')">
+          <span class="type-icon">
+            <span class="material-symbols-outlined mi-24" aria-hidden="true">local_fire_department</span>
+          </span>
+          <span class="type-name">FIRE</span>
+          <span class="type-desc">Active fire or smoke detected</span>
+          <span class="material-symbols-outlined mi-18 type-check" aria-hidden="true">check</span>
+        </button>
+        <button class="incident-type-card" data-type="med" onclick="selectIncidentType(this,'med')">
+          <span class="type-icon">
+            <span class="material-symbols-outlined mi-24" aria-hidden="true">medical_services</span>
+          </span>
+          <span class="type-name">MEDICAL</span>
+          <span class="type-desc">Injury or medical emergency</span>
+          <span class="material-symbols-outlined mi-18 type-check" aria-hidden="true">check</span>
+        </button>
+        <button class="incident-type-card" data-type="sec" onclick="selectIncidentType(this,'sec')">
+          <span class="type-icon">
+            <span class="material-symbols-outlined mi-24" aria-hidden="true">shield</span>
+          </span>
+          <span class="type-name">SECURITY</span>
+          <span class="type-desc">Suspicious activity or threat</span>
+          <span class="material-symbols-outlined mi-18 type-check" aria-hidden="true">check</span>
+        </button>
+        <button class="incident-type-card" data-type="accident" onclick="selectIncidentType(this,'accident')">
+          <span class="type-icon">
+            <span class="material-symbols-outlined mi-24" aria-hidden="true">warning</span>
+          </span>
+          <span class="type-name">ACCIDENT</span>
+          <span class="type-desc">Vehicular or physical accident</span>
+          <span class="material-symbols-outlined mi-18 type-check" aria-hidden="true">check</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- STEP 2: Location + Details -->
+    <div class="drawer-section" id="drawerStep2" style="display:none;">
+      <div class="drawer-section-label">LOCATION</div>
+      <div class="location-selected-box" id="locationSelectedBox">
+        <span class="material-symbols-outlined mi-16" aria-hidden="true">location_on</span>
+        <span id="locationSelectedText">No location selected — click map</span>
+        <button class="location-change-btn" id="locationChangeBtn">Change</button>
+      </div>
+
+      <div class="gis-side-card" style="margin-bottom: 12px;">
+        <div class="gis-card-head">
+          <span class="gis-card-title">
+            <span class="material-symbols-outlined mi-16" aria-hidden="true">layers</span>
+            BUILDING FLOOR LOCATOR
+          </span>
+          <span class="gis-card-badge" id="reportFloorHeaderBadge">Select Floor</span>
+        </div>
+
+        <div class="iso-building-stage">
+          <div class="iso-elevation-rail" id="reportFloorRail" aria-label="Floor selector"></div>
+          <div class="iso-stack-viewport">
+            <div class="iso-floor-stack" id="reportFloorStack" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="iso-disclaimer">
+          Illustrative building-level diagram. MapLibre geographic elevation does not determine indoor floor.
+        </div>
+
+        <input type="text" class="gis-field-input" id="reportCustomFloorInput"
+               placeholder="Enter custom level (e.g. Mezzanine, Annex 2)" style="display:none;">
+
+        <div class="gis-indoor-fields">
+          <div class="gis-chip-row" id="reportAreaChips">
+            <button type="button" class="gis-area-chip" data-area="Classroom">Classroom</button>
+            <button type="button" class="gis-area-chip" data-area="Computer Laboratory">Computer Lab</button>
+            <button type="button" class="gis-area-chip" data-area="Hallway">Hallway</button>
+            <button type="button" class="gis-area-chip" data-area="Office">Office</button>
+            <button type="button" class="gis-area-chip" data-area="Restroom">Restroom</button>
+            <button type="button" class="gis-area-chip" data-area="Staircase">Staircase</button>
+          </div>
+          <input type="text" class="gis-field-input" id="reportRoomInput"
+                 placeholder="Room or area (e.g. Room 304, Computer Laboratory)">
+          <input type="text" class="gis-field-input" id="reportLocDescInput"
+                 placeholder="Landmark / notes (e.g. Near the east staircase)">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label class="drawer-label">SPECIFIC LOCATION</label>
+        <input type="text" class="drawer-input" id="specificLocationInput" placeholder="e.g. 'Library, 2nd floor near elevators'">
+      </div>
+
+      <div class="form-row">
+        <label class="drawer-label">BRIEF DESCRIPTION <span style="color:var(--muted);font-weight:400;">(Optional)</span></label>
+        <textarea class="drawer-textarea" id="incidentDescription" rows="4"
+          placeholder="Describe what you see. Include as much detail as possible — how many people involved, what is happening, any hazards present."></textarea>
+        <div class="char-counter"><span id="descCount">0</span>/300</div>
+      </div>
+
+    </div>
+
+    <!-- STEP 3: Confirm -->
+    <div class="drawer-section" id="drawerStep3" style="display:none;">
+      <div class="drawer-section-label">REVIEW &amp; SUBMIT</div>
+      <div class="confirm-card" id="confirmCard"></div>
+      <div class="report-error" id="reportError" style="display:none;"></div>
+      <div class="confirm-disclaimer">
+        <span class="material-symbols-outlined mi-14" aria-hidden="true">info</span>
+        By submitting, you confirm this report is accurate to the best of your knowledge. False reports may result in disciplinary action.
+      </div>
+      <div class="submit-success" id="submitSuccess" style="display:none;">
+        <div class="success-icon"><span class="material-symbols-outlined mi-24" aria-hidden="true">task_alt</span></div>
+        <div class="success-title">REPORT FILED</div>
+        <div class="success-sub">Your incident report has been submitted and authorities have been notified.</div>
+        <div class="success-id" id="mlResult" style="margin-top:8px;"></div>
+        <div class="success-id" id="successId"></div>
+        <button type="button" class="drawer-btn-primary" onclick="resetDrawer()" style="margin-top:16px;">FILE ANOTHER</button>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="drawer-footer" id="drawerFooter">
+    <button class="drawer-btn-ghost" id="drawerBackBtn" style="display:none;" onclick="drawerBack()"><span class="material-symbols-outlined mi-16" aria-hidden="true">arrow_back</span> BACK</button>
+    <button class="drawer-btn-primary" id="drawerNextBtn" onclick="drawerNext()" disabled>
+      <span id="drawerNextLabel">SELECT TYPE</span> <span class="material-symbols-outlined mi-16" aria-hidden="true">arrow_forward</span>
+    </button>
+  </div>
+
+</div>
+
+
+<style>
+/* ── Reporter Banner ── */
+.reporter-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 18px;
+  background: rgba(245,196,0,0.05);
+  border: 1px solid rgba(245,196,0,0.2);
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+}
+.reporter-banner-left { display:flex; align-items:center; gap:10px; color:var(--gold); text-transform:uppercase; }
+.reporter-banner-dot  { width:7px; height:7px; background:var(--gold); border-radius:50%; flex-shrink:0; animation:blink 1.2s step-end infinite; }
+.reporter-banner-right { color:var(--muted); }
+.reporter-banner-hint { display:flex; align-items:center; gap:6px; }
+
+/* ── Map overlay & pin ── */
+.map-click-overlay {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  /* Keep the overlay beneath marker pins so existing incidents remain clickable. */
+  z-index: 2;
+}
+.map-click-overlay.selecting { background: rgba(245,196,0,0.04); }
+
+/* Existing incident markers must sit below the overlay;
+   we use pointer-events on the overlay to let marker clicks bubble up */
+#reportMarkerLayer .map-marker { z-index: 3; pointer-events: all; }
+
+.selected-location-pin {
+  position: absolute;
+  width: 32px; height: 32px;
+  transform: translate(-50%, -100%);
+  z-index: 10;
+  pointer-events: none;
+  animation: pinDrop 0.3s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes pinDrop {
+  from { transform:translate(-50%,-200%); opacity:0; }
+  to   { transform:translate(-50%,-100%); opacity:1; }
+}
+.selected-location-pin::before {
+  content:'';
+  position:absolute; top:4px; left:50%;
+  transform:translateX(-50%);
+  width:20px; height:20px;
+  border-radius:50%;
+  background:rgba(245,196,0,0.25);
+  border:2px solid var(--gold);
+  animation:pinPulse 1.5s ease-in-out infinite;
+}
+.selected-location-pin::after {
+  content:'+';
+  position:absolute; top:5px; left:50%;
+  transform:translateX(-50%);
+  font-size:14px; font-weight:700;
+  color:var(--gold); line-height:18px; z-index:2;
+}
+@keyframes pinPulse {
+  0%,100% { box-shadow:0 0 0 0 rgba(245,196,0,0.4); }
+  50%     { box-shadow:0 0 0 8px rgba(245,196,0,0); }
+}
+
+/* ── Map hint bar ── */
+.campus-image-map { position: relative; }
+.campus-image-map .map-click-hint {
+  position: absolute;
+  bottom: 40px;
+  left: 18px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  color: var(--white);
+  background: var(--map-pill-bg);
+  border: 1px solid var(--map-pill-bd);
+  border-radius: 999px;
+  text-transform: uppercase;
+  transition: color 0.3s, background 0.3s;
+  backdrop-filter: blur(10px);
+}
+.campus-image-map .map-click-hint svg {
+  color: var(--muted);
+}
+
+.campus-image-map .map-legend {
+  position: absolute;
+  bottom: 40px;
+  right: 18px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 18px;
+  background: var(--map-pill-bg);
+  border: 1px solid var(--map-pill-bd);
+  border-radius: 999px;
+  backdrop-filter: blur(10px);
+}
+
+/* ── Legend extras ── */
+.legend-dot.selected-dot {
+  background:var(--gold);
+  border:1px solid var(--gold);
+  box-shadow:0 0 5px rgba(245,196,0,0.5);
+}
+
+/* ══ REPORT DRAWER ══ */
+.report-drawer-overlay {
+  position:fixed; inset:0;
+  background:var(--overlay);
+  backdrop-filter:blur(2px);
+  z-index:300; opacity:0; pointer-events:none;
+  transition:opacity 0.3s ease;
+}
+.report-drawer-overlay.visible { opacity:1; pointer-events:all; }
+
+.report-drawer {
+  position:fixed; top:0; right:0;
+  width:420px; max-width:100vw; height:100vh;
+  background:var(--surface);
+  border-left:1px solid var(--border);
+  z-index:400;
+  display:flex; flex-direction:column;
+  transform:translateX(100%);
+  transition:transform 0.35s cubic-bezier(0.4,0,0.2,1);
+  overflow:hidden;
+}
+.report-drawer.open { transform:translateX(0); }
+
+.drawer-topbar {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:18px 20px;
+  border-bottom:1px solid var(--border);
+  background:var(--bg); flex-shrink:0;
+}
+.drawer-topbar-left { display:flex; align-items:center; gap:12px; }
+.drawer-topbar-icon {
+  width:36px; height:36px;
+  background:rgba(245,196,0,0.1);
+  border:1px solid rgba(245,196,0,0.3);
+  display:flex; align-items:center; justify-content:center;
+  color:var(--gold); flex-shrink:0;
+}
+.drawer-title { font-family:'Syne',sans-serif; font-weight:800; font-size:0.85rem; letter-spacing:0.12em; color:var(--white); }
+.drawer-sub   { font-size:0.6rem; letter-spacing:0.1em; color:var(--muted); text-transform:uppercase; margin-top:2px; }
+.drawer-close-btn {
+  background:none; border:1px solid var(--border); color:var(--muted);
+  width:32px; height:32px;
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; transition:color 0.2s, border-color 0.2s;
+}
+.drawer-close-btn:hover { color:var(--danger); border-color:var(--danger); }
+
+.drawer-steps {
+  display:flex; align-items:center;
+  padding:14px 20px;
+  border-bottom:1px solid var(--border);
+  background:var(--surface2); flex-shrink:0; gap:0;
+}
+.drawer-step { display:flex; align-items:center; gap:7px; flex-shrink:0; }
+.step-circle {
+  width:22px; height:22px; border-radius:50%;
+  border:1px solid var(--border); color:var(--muted);
+  font-size:0.6rem; font-weight:700;
+  display:flex; align-items:center; justify-content:center;
+  transition:background 0.2s, border-color 0.2s, color 0.2s;
+}
+.drawer-step.active .step-circle { background:var(--gold-fill); border-color:var(--gold-fill); color:var(--on-gold); }
+.drawer-step.done   .step-circle { background:var(--success); border-color:var(--success); color:#fff; }
+.step-label { font-size:0.58rem; letter-spacing:0.15em; text-transform:uppercase; color:var(--muted); transition:color 0.2s; }
+.drawer-step.active .step-label { color:var(--gold); }
+.drawer-step.done   .step-label { color:var(--success); }
+.drawer-step-line   { flex:1; height:1px; background:var(--border); margin:0 10px; }
+
+.drawer-body {
+  flex:1; overflow-y:auto; padding:20px;
+  display:flex; flex-direction:column; gap:0;
+}
+.drawer-body::-webkit-scrollbar { width:4px; }
+.drawer-body::-webkit-scrollbar-track { background:var(--bg); }
+.drawer-body::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+.drawer-section { display:flex; flex-direction:column; gap:14px; }
+.drawer-section-label {
+  font-size:0.58rem; letter-spacing:0.25em; text-transform:uppercase; color:var(--muted);
+  padding-bottom:8px; border-bottom:1px solid var(--border); margin-bottom:4px;
+}
+
+/* Type cards */
+.incident-type-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.incident-type-card {
+  position:relative; background:var(--bg); border:1px solid var(--border);
+  padding:16px 14px; cursor:pointer; text-align:left;
+  display:flex; flex-direction:column; gap:4px;
+  transition:border-color 0.2s, background 0.2s; overflow:hidden;
+}
+.incident-type-card:hover { border-color:var(--muted); background:var(--surface2); }
+.incident-type-card.selected { border-color:var(--gold); background:rgba(245,196,0,0.05); }
+.incident-type-card.selected[data-type="fire"]     { border-color:var(--danger); background:rgba(255,68,68,0.06); }
+.incident-type-card.selected[data-type="med"]      { border-color:var(--gold);   background:rgba(245,196,0,0.06); }
+.incident-type-card.selected[data-type="sec"]      { border-color:var(--sec);    background:rgba(179,148,255,0.06); }
+.incident-type-card.selected[data-type="accident"] { border-color:var(--accident); background:rgba(255,149,0,0.06); }
+.type-icon {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:36px;
+  height:36px;
+  margin-bottom:4px;
+  border-radius:12px;
+  background:var(--surface2);
+  color:var(--muted);
+}
+.type-icon i {
+  font-size:1.15rem;
+}
+.incident-type-card[data-type="fire"] .type-icon {
+  color:var(--danger);
+  background:rgba(255,68,68,0.08);
+}
+.incident-type-card[data-type="med"] .type-icon {
+  color:var(--gold);
+  background:rgba(245,196,0,0.08);
+}
+.incident-type-card[data-type="sec"] .type-icon {
+  color:var(--sec);
+  background:rgba(179,148,255,0.08);
+}
+.incident-type-card[data-type="accident"] .type-icon {
+  color:var(--accident);
+  background:rgba(255,149,0,0.08);
+}
+.incident-type-card.selected[data-type="fire"] .type-icon {
+  background:rgba(255,68,68,0.16);
+}
+.incident-type-card.selected[data-type="med"] .type-icon {
+  background:rgba(245,196,0,0.16);
+}
+.incident-type-card.selected[data-type="sec"] .type-icon {
+  background:rgba(179,148,255,0.16);
+}
+.incident-type-card.selected[data-type="accident"] .type-icon {
+  background:rgba(255,149,0,0.16);
+}
+.type-icon svg {
+  width:100%;
+  height:100%;
+}
+.type-name { font-family:'Syne',sans-serif; font-weight:800; font-size:0.75rem; letter-spacing:0.08em; color:var(--white); }
+.type-desc { font-size:0.6rem; color:var(--muted); line-height:1.4; }
+.type-check {
+  position:absolute; top:8px; right:8px;
+  width:16px; height:16px;
+  background:var(--gold-fill); color:var(--on-gold);
+  font-size:0.6rem; font-weight:900;
+  display:none; align-items:center; justify-content:center; border-radius:50%;
+}
+.incident-type-card.selected .type-check { display:flex; }
+.incident-type-card.selected[data-type="fire"]     .type-check { background:var(--danger); color:#fff; }
+.incident-type-card.selected[data-type="sec"]      .type-check { background:var(--sec); color:#fff; }
+.incident-type-card.selected[data-type="accident"] .type-check { background:var(--accident); color:#fff; }
+
+/* Form */
+.form-row { display:flex; flex-direction:column; gap:6px; }
+.drawer-label { font-size:0.6rem; letter-spacing:0.2em; text-transform:uppercase; color:var(--muted); }
+.required-star { color:var(--danger); }
+.optional-tag  { font-size:0.55rem; color:var(--subtle); letter-spacing:0.1em; font-style:italic; }
+.drawer-input, .drawer-select, .drawer-textarea {
+  background:var(--bg); border:1px solid var(--border); color:var(--white);
+  font-family:'IBM Plex Mono',monospace; font-size:0.78rem; padding:11px 14px;
+  outline:none; transition:border-color 0.2s; width:100%; -webkit-appearance:none;
+}
+.drawer-input:focus, .drawer-select:focus, .drawer-textarea:focus { border-color:var(--gold); }
+.drawer-select {
+  background-image:var(--drawer-select-arrow);
+  background-repeat:no-repeat; background-position:right 12px center; padding-right:36px; cursor:pointer;
+}
+.drawer-select option { background:var(--surface); }
+.drawer-textarea { resize:vertical; min-height:90px; line-height:1.6; }
+.char-counter { text-align:right; font-size:0.58rem; color:var(--subtle); margin-top:4px; font-family:'Syne Mono',monospace; }
+
+/* Location box */
+.location-selected-box {
+  display:flex; align-items:center; gap:10px;
+  padding:10px 14px; background:var(--bg); border:1px solid var(--border);
+  font-size:0.7rem; color:var(--muted);
+}
+.location-selected-box svg { flex-shrink:0; color:var(--gold); }
+.location-selected-box.has-location { border-color:rgba(245,196,0,0.3); color:var(--white); }
+.location-change-btn {
+  margin-left:auto; background:none; border:1px solid var(--border);
+  color:var(--muted); font-family:'IBM Plex Mono',monospace;
+  font-size:0.58rem; letter-spacing:0.1em; padding:4px 10px;
+  cursor:pointer; text-transform:uppercase; transition:color 0.2s, border-color 0.2s; flex-shrink:0;
+}
+.location-change-btn:hover { color:var(--gold); border-color:var(--gold); }
+
+/* Severity */
+.severity-selector { display:flex; gap:0; border:1px solid var(--border); }
+.sev-btn {
+  flex:1; background:var(--bg); border:none;
+  border-right:1px solid var(--border);
+  color:var(--muted); font-family:'IBM Plex Mono',monospace;
+  font-size:0.58rem; letter-spacing:0.1em; padding:9px 4px;
+  cursor:pointer; text-transform:uppercase; transition:background 0.2s, color 0.2s;
+}
+.sev-btn:last-child { border-right:none; }
+.sev-btn:hover { background:var(--surface2); color:var(--white); }
+.sev-btn.active[data-sev="low"]      { background:rgba(76,175,80,0.15);  color:var(--success); }
+.sev-btn.active[data-sev="med"]      { background:rgba(245,196,0,0.15);  color:var(--gold); }
+.sev-btn.active[data-sev="high"]     { background:rgba(255,149,0,0.15);  color:var(--accident); }
+.sev-btn.active[data-sev="critical"] { background:rgba(255,68,68,0.15);  color:var(--danger); }
+.sev-btn.critical { color:var(--danger); }
+
+/* Confirm */
+.confirm-card { background:var(--bg); border:1px solid var(--border); padding:18px; display:flex; flex-direction:column; gap:12px; }
+.confirm-row  { display:flex; gap:10px; align-items:flex-start; font-size:0.72rem; }
+.confirm-row-label { font-size:0.58rem; letter-spacing:0.15em; text-transform:uppercase; color:var(--muted); flex-shrink:0; width:80px; margin-top:2px; }
+.confirm-row-value { color:var(--white); line-height:1.5; }
+.confirm-type-badge { font-size:0.58rem; font-weight:700; letter-spacing:0.1em; padding:3px 10px; text-transform:uppercase; }
+.confirm-disclaimer {
+  display:flex; gap:8px; align-items:flex-start;
+  font-size:0.62rem; color:var(--muted); line-height:1.6;
+  padding:12px 14px; background:var(--bg); border:1px solid var(--border);
+}
+.report-error {
+  padding:12px 14px;
+  margin-top:12px;
+  border:1px solid #FF5F5F;
+  background:rgba(255,95,95,0.08);
+  color:#FF5F5F;
+  border-radius:8px;
+  font-size:0.72rem;
+  line-height:1.5;
+}
+.confirm-disclaimer svg { flex-shrink:0; margin-top:2px; color:var(--gold); }
+
+/* Success */
+.submit-success { display:flex; flex-direction:column; align-items:center; gap:10px; padding:32px 20px; text-align:center; }
+.success-icon {
+  width:56px; height:56px;
+  background:rgba(76,175,80,0.1); border:2px solid var(--success); border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.5rem; color:var(--success);
+  animation:successPop 0.4s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes successPop { from{transform:scale(0);opacity:0;} to{transform:scale(1);opacity:1;} }
+.success-title { font-family:'Syne',sans-serif; font-weight:800; font-size:1.1rem; letter-spacing:0.1em; color:var(--success); }
+.success-sub   { font-size:0.72rem; color:var(--muted); line-height:1.6; max-width:280px; }
+.success-id    { font-family:'Syne Mono',monospace; font-size:0.68rem; color:var(--gold); background:rgba(245,196,0,0.08); border:1px solid rgba(245,196,0,0.2); padding:6px 14px; letter-spacing:0.15em; }
+
+/* Drawer footer */
+.drawer-footer { padding:16px 20px; border-top:1px solid var(--border); background:var(--bg); display:flex; gap:10px; flex-shrink:0; }
+.drawer-btn-primary {
+  flex:1; background:var(--gold-fill); color:var(--on-gold);
+  font-family:'IBM Plex Mono',monospace; font-weight:700; font-size:0.75rem;
+  letter-spacing:0.15em; text-transform:uppercase; padding:14px 20px;
+  border:none; cursor:pointer; transition:background 0.2s, transform 0.15s;
+}
+.drawer-btn-primary:hover:not(:disabled) { background:var(--gold-hover); transform:translateY(-1px); }
+.drawer-btn-primary:disabled { opacity:0.4; cursor:not-allowed; }
+.drawer-btn-ghost {
+  background:none; border:1px solid var(--border); color:var(--muted);
+  font-family:'IBM Plex Mono',monospace; font-size:0.72rem; letter-spacing:0.1em;
+  padding:14px 18px; cursor:pointer; transition:border-color 0.2s, color 0.2s; text-transform:uppercase;
+}
+.drawer-btn-ghost:hover { border-color:var(--gold); color:var(--gold); }
+
+@media (max-width:600px) {
+  .report-drawer { width:100vw; }
+  .reporter-banner { flex-direction:column; align-items:flex-start; gap:6px; }
+  .incident-type-grid { grid-template-columns:1fr 1fr; }
+}
+
+.dash-content{
+  overflow-y: auto !important;
+}
+</style>
+
+{% endblock %}
+
+
+{% block extra_js %}
+<script src="{% static 'campus-geolocator.js' %}"></script>
+<script>
+/* ============================================================
+   REPORT PAGE SCRIPTS — Integrated with MapLibre GL JS & Floor Locator
+   ============================================================ */
+var activeReportIncidents = [];
+(function loadInitialIncidents() {
+  var dataEl = document.getElementById('dashboard-active-incidents');
+  if (!dataEl) return;
+  try {
+    activeReportIncidents = JSON.parse(dataEl.textContent || '[]');
+  } catch (e) {
+    activeReportIncidents = [];
+  }
+})();
+
+var reportState = {
+  step: 1,
+  type: null,
+  types: [],
+  severity: 'med',
+  locationLabel: null,
+  latitude: null,
+  longitude: null,
+  building: '',
+  floor: '',
+  room_or_area: '',
+  location_description: '',
+  location_method: '',
+};
+var currentStep = 1;
+var isSubmitting = false;
+var isChangingLocation = false;
+var submissionEpoch = 0;
+
+function formatLocationSummary(geo) {
+  if (!geo) return 'No location selected — click map';
+  var parts = [];
+  if (geo.building) parts.push(geo.building);
+  if (geo.floor) parts.push(geo.floor);
+  if (geo.room_or_area) parts.push(geo.room_or_area);
+  if (!parts.length && geo.latitude !== null && geo.longitude !== null) {
+    return geo.latitude.toFixed(5) + ', ' + geo.longitude.toFixed(5);
+  }
+  return parts.join(' • ') || 'No location selected — click map';
+}
+
+function syncGeoToReportState(geo) {
+  if (!geo) return;
+  reportState.latitude = geo.latitude;
+  reportState.longitude = geo.longitude;
+  reportState.building = geo.building || '';
+  reportState.floor = geo.floor || '';
+  reportState.room_or_area = geo.room_or_area || '';
+  reportState.location_description = geo.location_description || '';
+  reportState.location_method = geo.location_method || '';
+  reportState.locationLabel = geo.building || (geo.latitude !== null ? 'Custom Map Pin' : null);
+
+  var floorHeaderBadge = document.getElementById('reportFloorHeaderBadge');
+  if (floorHeaderBadge) {
+    floorHeaderBadge.textContent = geo.floor ? 'Floor: ' + geo.floor : 'Select Floor';
+  }
+
+  var summary = formatLocationSummary(geo);
+  var locText = document.getElementById('locationSelectedText');
+  var locBox = document.getElementById('locationSelectedBox');
+  var sub = document.getElementById('drawerLocationSub');
+  var specInput = document.getElementById('specificLocationInput');
+
+  if (locText) locText.textContent = summary;
+  if (locBox) locBox.classList.toggle('has-location', !!(geo.latitude !== null || geo.building));
+  if (sub) sub.textContent = summary;
+  if (specInput && !specInput.dataset.userEdited) {
+    var indoor = [geo.floor, geo.room_or_area, geo.location_description].filter(Boolean).join(' • ');
+    specInput.value = indoor;
+  }
+}
+
+var reportGeolocator = window.SentinelGeolocator
+  ? window.SentinelGeolocator.create({
+      mode: 'report',
+      mapContainerId: 'reportMapCanvas',
+      fallbackId: 'reportMapFallback',
+      coordLatId: 'reportCoordLat',
+      coordLngId: 'reportCoordLng',
+      coordYId: 'reportCoordY',
+      yUpBtnId: 'reportYUpBtn',
+      yDownBtnId: 'reportYDownBtn',
+      methodBadgeId: 'reportMethodBadge',
+      floorBadgeId: 'reportFloorBadge',
+      buildingBadgeId: 'reportBuildingBadge',
+      gpsBtnId: 'reportGpsBtn',
+      resetBtnId: 'reportResetViewBtn',
+      searchInputId: 'reportMapSearch',
+      searchResultsId: 'reportSearchResults',
+      hotspotsId: 'reportCampusHotspots',
+      floorRailId: 'reportFloorRail',
+      floorStackId: 'reportFloorStack',
+      customFloorInputId: 'reportCustomFloorInput',
+      roomInputId: 'reportRoomInput',
+      descInputId: 'reportLocDescInput',
+      areaChipsId: 'reportAreaChips',
+      incidents: activeReportIncidents,
+      onChange: syncGeoToReportState,
+      onMapPin: function (geo) {
+        syncGeoToReportState(geo);
+        var successEl = document.getElementById('submitSuccess');
+        var wasSubmitted = successEl && successEl.style.display !== 'none';
+        if (!isChangingLocation || wasSubmitted) {
+          resetDrawer(true);
+        }
+        isChangingLocation = false;
+        syncGeoToReportState(geo);
+        openDrawer('map');
+      },
+      onIncidentSelect: function (inc) {
+        if (!inc) return;
+        syncGeoToReportState(reportGeolocator.getPayload());
+      },
+    })
+  : null;
+
+var specInputEl = document.getElementById('specificLocationInput');
+if (specInputEl) {
+  specInputEl.addEventListener('input', function () {
+    specInputEl.dataset.userEdited = specInputEl.value.trim() ? '1' : '';
+  });
+}
+
+function openDrawer() {
+  document.getElementById('reportDrawer').classList.add('open');
+  document.getElementById('reportDrawerOverlay').classList.add('visible');
+  document.body.style.overflow = 'hidden';
+  if (reportGeolocator) {
+    syncGeoToReportState(reportGeolocator.getPayload());
+  }
+}
+
+function closeDrawer() {
+  document.getElementById('reportDrawer').classList.remove('open');
+  document.getElementById('reportDrawerOverlay').classList.remove('visible');
+  document.body.style.overflow = '';
+}
+
+document.getElementById('drawerCloseBtn').addEventListener('click', closeDrawer);
+document.getElementById('reportDrawerOverlay').addEventListener('click', closeDrawer);
+
+document.getElementById('addReportBtn').addEventListener('click', function () {
+  resetDrawer(false);
+  openDrawer('btn');
+});
+
+document.getElementById('locationChangeBtn').addEventListener('click', function () {
+  isChangingLocation = true;
+  closeDrawer();
+  var hint = document.getElementById('mapClickHint');
+  if (hint) {
+    hint.style.borderColor = 'var(--gold)';
+    setTimeout(function () { hint.style.borderColor = ''; }, 2500);
+  }
+});
+
+function selectIncidentType(el, type) {
+  var idx = reportState.types.indexOf(type);
+  if (idx === -1) {
+    reportState.types.push(type);
+    el.classList.add('selected');
+  } else {
+    reportState.types.splice(idx, 1);
+    el.classList.remove('selected');
+  }
+  reportState.type = reportState.types[0] || null;
+  var hasTypes = reportState.types.length > 0;
+  document.getElementById('drawerNextBtn').disabled = !hasTypes;
+  document.getElementById('drawerNextLabel').textContent = hasTypes ? 'ADD DETAILS' : 'SELECT TYPE';
+}
+
+function selectSeverity(el, sev) {
+  document.querySelectorAll('.sev-btn').forEach(function (b) { b.classList.remove('active'); });
+  el.classList.add('active');
+  reportState.severity = sev;
+}
+
+var descTextarea = document.getElementById('incidentDescription');
+if (descTextarea) {
+  descTextarea.addEventListener('input', function () {
+    this.value = this.value.slice(0, 300);
+    document.getElementById('descCount').textContent = this.value.length;
+    var counter = this.nextElementSibling;
+    if (counter) counter.style.color = this.value.length > 280 ? 'var(--danger)' : '';
+  });
+}
+
+function setStep(step) {
+  currentStep = step;
+  document.querySelectorAll('.drawer-step').forEach(function (el) {
+    var s = parseInt(el.dataset.step, 10);
+    el.classList.remove('active', 'done');
+    if (s === step) el.classList.add('active');
+    else if (s < step) el.classList.add('done');
+  });
+
+  document.getElementById('drawerStep1').style.display = step === 1 ? 'flex' : 'none';
+  document.getElementById('drawerStep2').style.display = step === 2 ? 'flex' : 'none';
+  document.getElementById('drawerStep3').style.display = step === 3 ? 'flex' : 'none';
+
+  document.getElementById('drawerBackBtn').style.display = step > 1 ? 'block' : 'none';
+
+  var labels = { 1: 'ADD DETAILS', 2: 'REVIEW', 3: 'SUBMIT REPORT' };
+  document.getElementById('drawerNextLabel').textContent = labels[step] || 'NEXT';
+  document.getElementById('drawerNextBtn').disabled = false;
+
+  if (step === 3) buildConfirmCard();
+}
+
+function drawerNext() {
+  var errorEl = document.getElementById('reportError');
+  if (errorEl) {
+    errorEl.style.display = 'none';
+    errorEl.textContent = '';
+  }
+
+  if (currentStep === 1) {
+    if (!reportState.types.length) return;
+    setStep(2);
+  } else if (currentStep === 2) {
+    if (!reportState.locationLabel && reportState.latitude === null) {
+      var locBox = document.getElementById('locationSelectedBox');
+      if (locBox) {
+        locBox.style.borderColor = 'var(--danger)';
+        setTimeout(function () { locBox.style.borderColor = ''; }, 2000);
+      }
+      if (errorEl) {
+        errorEl.textContent = 'Please select a location on the map before continuing.';
+        errorEl.style.display = 'block';
+      }
+      return;
+    }
+    setStep(3);
+  } else if (currentStep === 3) {
+    submitReport();
+  }
+}
+
+function drawerBack() {
+  if (currentStep > 1) setStep(currentStep - 1);
+}
+
+function buildConfirmCard() {
+  var typeLabels = { fire: 'FIRE', med: 'MEDICAL', sec: 'SECURITY', accident: 'ACCIDENT' };
+  var sevLabels = { low: 'Low', med: 'Medium', high: 'High', critical: 'Critical' };
+  var sevColors = { low: 'var(--success)', med: 'var(--gold)', high: 'var(--accident)', critical: 'var(--danger)' };
+
+  var geo = reportGeolocator ? reportGeolocator.getPayload() : reportState;
+  var desc = (document.getElementById('incidentDescription').value || '').trim();
+  var specSel = document.getElementById('specificLocationInput');
+  var specText = specSel && specSel.value.trim() ? specSel.value.trim() : '';
+
+  var coordsText = (geo.latitude !== null && geo.longitude !== null)
+    ? geo.latitude.toFixed(5) + ', ' + geo.longitude.toFixed(5) + (geo.location_method ? ' (' + geo.location_method + ')' : '')
+    : 'Not pinned';
+  var yAxisText = geo.y_axis
+    ? (geo.floor && geo.y_axis !== geo.floor ? geo.y_axis + ' (' + geo.floor + ')' : geo.y_axis)
+    : (geo.floor || 'Not specified');
+  var reportedAtText = new Date().toLocaleString([], {
+    year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+  });
+
+  var indoorParts = [geo.floor ? 'Floor: ' + geo.floor : '', geo.room_or_area || '', geo.location_description || ''].filter(Boolean);
+  var locSummary = (geo.building || reportState.locationLabel || 'Campus') +
+    (indoorParts.length ? ' — ' + indoorParts.join(' • ') : (specText ? ' — ' + specText : ''));
+
+  var selectedTypes = reportState.types.length ? reportState.types : (reportState.type ? [reportState.type] : []);
+  var typeBadgesHtml = selectedTypes.length
+    ? selectedTypes.map(function (t) {
+        return '<span class="confirm-type-badge mock-badge ' + escapeHtml(t) + '">' +
+          escapeHtml(typeLabels[t] || t.toUpperCase()) + '</span>';
+      }).join(' ')
+    : '<span class="confirm-type-badge mock-badge">—</span>';
+
+  var html = '';
+  html += '<div class="confirm-row">' +
+    '<span class="confirm-row-label">Type</span>' +
+    '<span class="confirm-row-value" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;">' +
+      typeBadgesHtml +
+    '</span></div>';
+  html += '<div class="confirm-row"><span class="confirm-row-label">Reported</span><span class="confirm-row-value" style="font-family:monospace;">' + escapeHtml(reportedAtText) + '</span></div>';
+  html += '<div class="confirm-row"><span class="confirm-row-label">Location</span><span class="confirm-row-value">' + escapeHtml(locSummary) + '</span></div>';
+  html += '<div class="confirm-row"><span class="confirm-row-label">LAT / LNG</span><span class="confirm-row-value" style="font-family:monospace;">' + escapeHtml(coordsText) + '</span></div>';
+  html += '<div class="confirm-row"><span class="confirm-row-label">Y-Axis (Floor)</span><span class="confirm-row-value" style="font-family:monospace;">' + escapeHtml(yAxisText) + '</span></div>';
+  html += '<div class="confirm-row"><span class="confirm-row-label">Severity</span>' +
+    '<span class="confirm-row-value" style="color:' + (sevColors[reportState.severity] || '') + ';">' +
+      (sevLabels[reportState.severity] || 'Medium') +
+    '</span></div>';
+  html += '<div class="confirm-row"><span class="confirm-row-label">Description</span>' +
+    '<span class="confirm-row-value" style="color:var(--muted);">' + escapeHtml(desc || '—') + '</span></div>';
+
+  document.getElementById('confirmCard').innerHTML = html;
+}
+
+function submitReport() {
+  if (isSubmitting) return;
+  isSubmitting = true;
+  var epoch = submissionEpoch;
+  var btn = document.getElementById('drawerNextBtn');
+  btn.disabled = true;
+  document.getElementById('drawerNextLabel').textContent = 'SUBMITTING...';
+
+  var geo = reportGeolocator ? reportGeolocator.getPayload() : reportState;
+  var specSel = document.getElementById('specificLocationInput');
+  var desc = document.getElementById('incidentDescription').value.trim();
+
+  var payload = {
+    category: reportState.types[0] || reportState.type,
+    categories: reportState.types.length ? reportState.types : (reportState.type ? [reportState.type] : []),
+    severity: reportState.severity,
+    description: desc,
+    location: geo.building || reportState.locationLabel || 'Campus',
+    specific_location: specSel ? specSel.value.trim() : '',
+    latitude: geo.latitude,
+    longitude: geo.longitude,
+    building: geo.building || '',
+    floor: geo.floor || '',
+    room_or_area: geo.room_or_area || '',
+    location_description: geo.location_description || '',
+    location_method: geo.location_method || 'manual_pin',
+  };
+
+  var csrfToken = (document.cookie.split('; ').find(function (r) { return r.startsWith('csrftoken='); }) || '').split('=')[1];
+
+  function showSuccess(data) {
+    document.getElementById('confirmCard').style.display = 'none';
+    document.querySelectorAll('.confirm-disclaimer').forEach(function (el) { el.style.display = 'none'; });
+    document.getElementById('submitSuccess').style.display = 'flex';
+    document.getElementById('drawerFooter').style.display = 'none';
+    var incData = (data && data.incident) || data || {};
+    var idEl = document.getElementById('successId');
+    var incidentId = (data && data.id) || incData.id;
+    if (idEl) {
+      var ts = incData.reported_at_display ? ' • ' + incData.reported_at_display : '';
+      idEl.textContent = (incidentId
+        ? 'REPORT ID: #' + String(incidentId).slice(0, 8).toUpperCase()
+        : 'REPORT ID: #UNKNOWN') + ts;
+    }
+
+    var mlEl = document.getElementById('mlResult');
+    if (mlEl) {
+      if (incData.ml_available) {
+        mlEl.textContent = 'ML: ' + (incData.ml_label || incData.ml_category || 'Unknown') +
+          ' — Confidence ' + Number(incData.ml_confidence || 0).toFixed(2) + '%';
+      } else {
+        mlEl.textContent = 'ML: unavailable (report was still saved)';
+      }
+    }
+    if (Array.isArray(activeReportIncidents) && incData.id) {
+      activeReportIncidents.unshift({
+        id: incData.id,
+        category: incData.type || payload.category,
+        categories: incData.categories || payload.categories,
+        severity: incData.severity || payload.severity,
+        location: incData.location || payload.location,
+        location_display: incData.location || payload.location,
+        specific_location: incData.specific_location || payload.specific_location,
+        latitude: incData.latitude,
+        longitude: incData.longitude,
+        building: incData.building || payload.building,
+        floor: incData.floor || payload.floor,
+        room_or_area: incData.room_or_area || payload.room_or_area,
+        location_description: incData.location_description || payload.location_description,
+        location_method: incData.location_method || payload.location_method,
+        created_at: incData.created_at || new Date().toISOString(),
+        reported_at_display: incData.reported_at_display || new Date().toLocaleString(),
+        description: incData.desc || payload.description,
+        status: 'active',
+      });
+      if (reportGeolocator) reportGeolocator.setIncidents(activeReportIncidents);
+    }
+  }
+
+  fetch('{% url 'report_incident_api' %}', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'X-CSRFToken': csrfToken || ''
+    },
+    credentials: 'same-origin',
+    body: JSON.stringify(payload),
+  })
+  .then(function (res) {
+    if (!res.ok) {
+      return res.json().then(function (data) {
+        throw data || { error: 'Submission failed' };
+      });
+    }
+    return res.json();
+  })
+  .then(function (data) {
+    if (epoch !== submissionEpoch) return;
+    isSubmitting = false;
+    if (!data.success) throw data;
+    showSuccess(data);
+    if (typeof showToast === 'function') {
+      showToast(data.message || 'Report submitted successfully.', 'success');
+    }
+  })
+  .catch(function (err) {
+    if (epoch !== submissionEpoch) return;
+    isSubmitting = false;
+    console.error('Submit error:', err);
+    btn.disabled = false;
+    document.getElementById('drawerNextLabel').textContent = 'SUBMIT REPORT';
+    var message = 'Failed to submit report. Please try again.';
+    if (err && err.errors) {
+      message = Object.values(err.errors).join(' ');
+    } else if (err && err.error) {
+      message = err.error;
+    }
+    var errorEl = document.getElementById('reportError');
+    if (errorEl) {
+      errorEl.textContent = message;
+      errorEl.style.display = 'block';
+    }
+    if (typeof showToast === 'function') showToast(message, 'error');
+  });
+}
+
+function resetDrawer(keepGeo) {
+  submissionEpoch += 1;
+  isSubmitting = false;
+  isChangingLocation = false;
+  reportState.step = 1;
+  reportState.type = null;
+  reportState.types = [];
+  reportState.severity = 'med';
+
+  if (!keepGeo) {
+    reportState.locationLabel = null;
+    reportState.latitude = null;
+    reportState.longitude = null;
+    reportState.building = '';
+    reportState.floor = '';
+    reportState.room_or_area = '';
+    reportState.location_description = '';
+    reportState.location_method = '';
+    if (reportGeolocator) reportGeolocator.resetSelection();
+  }
+
+  document.querySelectorAll('.incident-type-card').forEach(function (c) { c.classList.remove('selected'); });
+  document.querySelectorAll('.sev-btn').forEach(function (b) { b.classList.remove('active'); });
+  var defaultSeverity = document.querySelector('.sev-btn[data-sev="med"]');
+  if (defaultSeverity) defaultSeverity.classList.add('active');
+
+  document.getElementById('incidentDescription').value = '';
+  document.getElementById('descCount').textContent = '0';
+  var specInput = document.getElementById('specificLocationInput');
+  if (specInput) {
+    specInput.value = '';
+    specInput.dataset.userEdited = '';
+    specInput.style.borderColor = '';
+  }
+
+  document.getElementById('confirmCard').style.display = 'block';
+  document.getElementById('submitSuccess').style.display = 'none';
+  document.getElementById('drawerFooter').style.display = 'flex';
+  document.querySelectorAll('.confirm-disclaimer').forEach(function (el) { el.style.display = 'flex'; });
+  var errorEl = document.getElementById('reportError');
+  if (errorEl) {
+    errorEl.style.display = 'none';
+    errorEl.textContent = '';
+  }
+
+  document.getElementById('incidentDescription').style.borderColor = '';
+  document.getElementById('confirmCard').innerHTML = '';
+  document.getElementById('mlResult').textContent = '';
+  document.getElementById('successId').textContent = '';
+  var counter = document.getElementById('descCount').parentElement;
+  if (counter) counter.style.color = '';
+
+  if (!keepGeo) {
+    document.getElementById('locationSelectedText').textContent = 'No location selected — click map';
+    var locationBox = document.getElementById('locationSelectedBox');
+    locationBox.classList.remove('has-location');
+    locationBox.style.borderColor = '';
+    var sub = document.getElementById('drawerLocationSub');
+    if (sub) sub.textContent = 'Select a location on the map';
+  }
+
+  setStep(1);
+  document.getElementById('drawerNextBtn').disabled = true;
+  document.getElementById('drawerNextLabel').textContent = 'SELECT TYPE';
+  document.getElementById('drawerBackBtn').style.display = 'none';
+}
+</script>
+
+{% endblock %}

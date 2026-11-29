@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Live Campus Map — Sentinel{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'campus-geolocator.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<!-- ── LAYOUT ── -->
+<div class="dash-layout livemap-layout">
+  <!-- ── SIDEBAR ── -->
+  {% include 'components/sidebar.html' with sidebar_incidents_badge=active_incidents_count %}
+
+  <!-- ── MAIN CONTENT ── -->
+  <div class="dash-main">
+
+    <!-- Top bar -->
+    {% include 'components/topbar.html' %}
+
+    <div class="dash-content livemap-content">
+      <div class="dash-mid-row livemap-row">
+        <div class="dash-panel dash-panel-map reveal livemap-panel">
+          <div class="panel-header">
+            <span class="panel-title">LIVE CAMPUS MAP</span>
+            <div class="panel-header-actions">
+              <span class="panel-live-tag"><span class="dot-live"></span> LIVE</span>
+              <button type="button" class="panel-btn" id="livemapFullCampusBtn">Full Campus</button>
+            </div>
+          </div>
+
+          <div class="gis-workspace">
+            <!-- Left: MapLibre GL JS Operational Map -->
+            <div class="gis-map-card">
+              <div class="gis-map-toolbar">
+                <div class="gis-search-wrap">
+                  <div class="gis-search-input-row">
+                    <span class="material-symbols-outlined mi-16" aria-hidden="true">search</span>
+                    <input type="text" class="gis-search-input" id="liveMapSearch"
+                           placeholder="Find campus building or area..." autocomplete="off">
+                  </div>
+                  <div class="gis-search-results" id="liveSearchResults"></div>
+                </div>
+                <button type="button" class="gis-tool-btn" id="liveResetViewBtn" title="Reset Campus View">
+                  <span class="material-symbols-outlined mi-16" aria-hidden="true">center_focus_strong</span>
+                  <span class="gis-btn-text">Campus</span>
+                </button>
+              </div>
+
+              <div class="gis-map-viewport">
+                <div id="liveMapCanvas" class="gis-map-canvas" data-campus-image="{% static 'images/campus-map.png' %}"></div>
+                <div class="gis-map-fallback" id="liveMapFallback">
+                  Interactive MapLibre map could not load. Use the Campus Reference panel on the right.
+                </div>
+                <div class="gis-map-overlay-hint">
+                  <span class="material-symbols-outlined mi-14" aria-hidden="true">info</span>
+                  Click an incident marker to inspect floor &amp; building
+                </div>
+              </div>
+
+              <div class="gis-coords-bar">
+                <div class="gis-coords-group">
+                  <span class="gis-coord-pill">LAT <strong id="liveCoordLat">—</strong></span>
+                  <span class="gis-coord-pill">LNG <strong id="liveCoordLng">—</strong></span>
+                  <span class="gis-coord-pill">Y-AXIS <strong id="liveCoordY">—</strong></span>
+                  <span class="gis-method-badge" id="liveMethodBadge">Unset</span>
+                </div>
+                <div class="gis-coords-group">
+                  <span class="gis-coord-pill" id="liveBuildingBadge">Campus Map</span>
+                  <span class="gis-floor-pill" id="liveFloorBadge">No Floor</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Preserved Campus Reference + Isometric Floor Inspector -->
+            <div class="gis-context-panel">
+              <div class="gis-side-card">
+                <div class="gis-card-head">
+                  <span class="gis-card-title">
+                    <span class="material-symbols-outlined mi-16" aria-hidden="true">map</span>
+                    CAMPUS REFERENCE
+                  </span>
+                  <span class="gis-card-badge">Building Locator</span>
+                </div>
+                <div class="gis-campus-ref-wrap" id="liveCampusMap">
+                  <img src="{% static 'images/campus-map.png' %}" alt="Campus map" class="campus-map-image" draggable="false">
+                  <div class="gis-campus-hotspots" id="liveCampusHotspots"></div>
+                </div>
+                <div class="gis-ref-caption">
+                  Click any building hotspot to focus the MapLibre view, or select an incident marker to highlight its location.
+                </div>
+              </div>
+
+              <div class="gis-side-card">
+                <div class="gis-card-head">
+                  <span class="gis-card-title">
+                    <span class="material-symbols-outlined mi-16" aria-hidden="true">layers</span>
+                    INCIDENT FLOOR INSPECTOR
+                  </span>
+                  <span class="gis-card-badge" id="liveInspectorBadge">Select Marker</span>
+                </div>
+                <div class="iso-building-stage">
+                  <div class="iso-elevation-rail" id="liveFloorRail" aria-label="Incident floor level"></div>
+                  <div class="iso-stack-viewport">
+                    <div class="iso-floor-stack" id="liveFloorStack" aria-hidden="true"></div>
+                  </div>
+                </div>
+                <div class="iso-disclaimer" id="liveInspectorDetail">
+                  Click an active incident marker on the map to inspect its floor, room/area, and notes.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {{ dashboard_active_incidents|json_script:"dashboard-active-incidents" }}
+
+          <div class="map-legend" style="margin-top: 14px; display: flex; flex-wrap: wrap; gap: 12px;">
+            <span class="legend-item"><span class="legend-dot danger"></span>Fire</span>
+            <span class="legend-item"><span class="legend-dot gold"></span>Medical</span>
+            <span class="legend-item"><span class="legend-dot sec"></span>Security</span>
+            <span class="legend-item"><span class="legend-dot accident"></span>Accident</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'campus-geolocator.js' %}"></script>
+<script>
+(function initLiveMapPage() {
+  var dataEl = document.getElementById('dashboard-active-incidents');
+  var incidents = [];
+  if (dataEl) {
+    try { incidents = JSON.parse(dataEl.textContent || '[]'); } catch (e) { incidents = []; }
+  }
+
+  var geolocator = window.SentinelGeolocator
+    ? window.SentinelGeolocator.create({
+        mode: 'livemap',
+        mapContainerId: 'liveMapCanvas',
+        fallbackId: 'liveMapFallback',
+        coordLatId: 'liveCoordLat',
+        coordLngId: 'liveCoordLng',
+        coordYId: 'liveCoordY',
+        methodBadgeId: 'liveMethodBadge',
+        floorBadgeId: 'liveFloorBadge',
+        buildingBadgeId: 'liveBuildingBadge',
+        resetBtnId: 'liveResetViewBtn',
+        searchInputId: 'liveMapSearch',
+        searchResultsId: 'liveSearchResults',
+        hotspotsId: 'liveCampusHotspots',
+        floorRailId: 'liveFloorRail',
+        floorStackId: 'liveFloorStack',
+        incidents: incidents,
+        onIncidentSelect: function (inc) {
+          var badge = document.getElementById('liveInspectorBadge');
+          var detail = document.getElementById('liveInspectorDetail');
+          if (badge) badge.textContent = inc.floor ? 'Floor: ' + inc.floor : (inc.building || 'Incident');
+          if (detail) {
+            var parts = [
+              inc.building || inc.location_display || inc.location,
+              inc.floor ? 'Floor ' + inc.floor : '',
+              inc.room_or_area || '',
+              inc.location_description || '',
+              inc.reported_at_display ? 'Reported: ' + inc.reported_at_display : '',
+            ].filter(Boolean);
+            detail.textContent = parts.join(' • ') + (inc.description ? ' — ' + inc.description : '');
+          }
+        },
+      })
+    : null;
+
+  var fullBtn = document.getElementById('livemapFullCampusBtn');
+  var resetBtn = document.getElementById('liveResetViewBtn');
+  if (fullBtn && resetBtn) {
+    fullBtn.addEventListener('click', function () {
+      resetBtn.click();
+    });
+  }
+})();
+</script>
+{% endblock %}

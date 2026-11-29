@@ -1,0 +1,772 @@
+/* ============================================================
+   SENTINEL GIS WORKSPACE — MapLibre GL JS + Campus Reference + Isometric Floor Locator
+   ============================================================ */
+
+.gis-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 410px);
+  gap: 16px;
+  align-items: stretch;
+  width: 100%;
+}
+
+/* ── Left: MapLibre GL JS Card ── */
+.gis-map-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface, #11141a);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  border-radius: 6px;
+  overflow: hidden;
+  min-height: 580px;
+  box-shadow: var(--shadow-sm, 0 8px 24px rgba(0, 0, 0, 0.25));
+}
+
+.gis-map-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--surface2, #161a22);
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  z-index: 5;
+}
+
+.gis-search-wrap {
+  position: relative;
+  flex: 1 1 220px;
+  min-width: 180px;
+}
+
+.gis-search-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg, #0b0e13);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  border-radius: 4px;
+  padding: 0 10px;
+  transition: border-color 0.2s;
+}
+
+.gis-search-input-row:focus-within {
+  border-color: var(--gold, #f5c400);
+}
+
+.gis-search-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text, #f0f2f5);
+  font-size: 0.78rem;
+  padding: 8px 0;
+  font-family: inherit;
+}
+
+.gis-search-input::placeholder {
+  color: var(--muted, #8a94a6);
+}
+
+.gis-search-results {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background: var(--surface, #11141a);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+  border-radius: 4px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  max-height: 240px;
+  overflow-y: auto;
+  z-index: 30;
+  display: none;
+}
+
+.gis-search-results.open {
+  display: block;
+}
+
+.gis-search-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.06));
+  padding: 9px 12px;
+  color: var(--text, #f0f2f5);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.gis-search-item:last-child {
+  border-bottom: none;
+}
+
+.gis-search-item:hover,
+.gis-search-item:focus-visible {
+  background: rgba(245, 196, 0, 0.1);
+}
+
+.gis-search-item-meta {
+  font-size: 0.65rem;
+  color: var(--muted, #8a94a6);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  flex-shrink: 0;
+}
+
+.gis-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 4px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+  background: var(--bg, #0b0e13);
+  color: var(--text, #f0f2f5);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+  white-space: nowrap;
+}
+
+.gis-tool-btn:hover:not(:disabled) {
+  border-color: var(--gold, #f5c400);
+  color: var(--gold, #f5c400);
+}
+
+.gis-tool-btn.primary {
+  background: rgba(245, 196, 0, 0.12);
+  border-color: rgba(245, 196, 0, 0.45);
+  color: var(--gold, #f5c400);
+}
+
+.gis-tool-btn.primary:hover:not(:disabled) {
+  background: rgba(245, 196, 0, 0.22);
+}
+
+.gis-tool-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.gis-map-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 440px;
+  width: 100%;
+  background: #0d1117;
+}
+
+.gis-map-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.gis-map-fallback {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  background: var(--surface, #11141a);
+  color: var(--muted, #8a94a6);
+  font-size: 0.8rem;
+  z-index: 4;
+}
+
+.gis-map-overlay-hint {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: rgba(11, 14, 19, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+}
+
+.gis-coords-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--surface2, #161a22);
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  font-size: 0.72rem;
+}
+
+.gis-coords-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.gis-coord-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  background: var(--bg, #0b0e13);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.68rem;
+  color: var(--text, #f0f2f5);
+}
+
+.gis-yaxis-pill {
+  gap: 6px;
+}
+
+.gis-yaxis-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 2px;
+}
+
+.gis-yaxis-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 3px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.16));
+  background: var(--surface, #11141a);
+  color: var(--text, #f0f2f5);
+  font-size: 9px;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.gis-yaxis-btn:hover {
+  border-color: var(--gold, #f5c400);
+  color: var(--gold, #f5c400);
+  background: rgba(245, 196, 0, 0.12);
+}
+
+.gis-method-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #38bdf8;
+}
+
+.gis-method-badge.gps {
+  background: rgba(76, 175, 80, 0.14);
+  border-color: rgba(76, 175, 80, 0.4);
+  color: #4caf50;
+}
+
+.gis-method-badge.manual_pin {
+  background: rgba(245, 196, 0, 0.14);
+  border-color: rgba(245, 196, 0, 0.4);
+  color: #f5c400;
+}
+
+.gis-floor-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  background: rgba(245, 196, 0, 0.14);
+  border: 1px solid rgba(245, 196, 0, 0.4);
+  color: var(--gold, #f5c400);
+}
+
+/* ── MapLibre Custom Markers ── */
+.ml-incident-marker {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  border: 2px solid #fff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.ml-incident-marker:hover {
+  transform: scale(1.14);
+}
+
+.ml-incident-marker.fire     { background: #ef4444; }
+.ml-incident-marker.med      { background: #f5c400; color: #111; }
+.ml-incident-marker.sec      { background: #3b82f6; }
+.ml-incident-marker.accident { background: #f97316; }
+
+.ml-incident-marker.sev-critical {
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.38), 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.ml-incident-marker.sev-high {
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.32), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.ml-marker-floor-tag {
+  position: absolute;
+  top: -8px;
+  right: -10px;
+  background: #0b0e13;
+  color: #f5c400;
+  border: 1px solid rgba(245, 196, 0, 0.65);
+  border-radius: 3px;
+  padding: 1px 4px;
+  font-size: 9px;
+  font-family: 'IBM Plex Mono', monospace;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.ml-selected-pin {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #f5c400;
+  border: 3px solid #0b0e13;
+  box-shadow: 0 0 0 5px rgba(245, 196, 0, 0.35), 0 6px 14px rgba(0, 0, 0, 0.5);
+  cursor: grab;
+}
+
+.ml-selected-pin:active {
+  cursor: grabbing;
+}
+
+.ml-selected-pin::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  border: 2px solid rgba(245, 196, 0, 0.55);
+  animation: mlPulse 1.8s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes mlPulse {
+  0% { transform: scale(0.75); opacity: 0.9; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+.maplibregl-popup-content {
+  background: var(--surface, #11141a) !important;
+  color: var(--text, #f0f2f5) !important;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+  border-radius: 6px !important;
+  padding: 10px 12px !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45) !important;
+  font-family: inherit;
+  min-width: 210px;
+}
+
+.maplibregl-popup-tip {
+  border-top-color: var(--surface, #11141a) !important;
+}
+
+.ml-popup-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 4px;
+}
+
+.ml-popup-meta {
+  font-size: 0.7rem;
+  color: var(--muted, #8a94a6);
+  margin-bottom: 4px;
+}
+
+.ml-popup-desc {
+  font-size: 0.72rem;
+  line-height: 1.4;
+  margin-top: 4px;
+}
+
+/* ── Right Column: Campus Reference + Isometric Floor Locator ── */
+.gis-context-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gis-side-card {
+  background: var(--surface, #11141a);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  border-radius: 6px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--shadow-sm, 0 6px 18px rgba(0, 0, 0, 0.2));
+}
+
+.gis-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gis-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text, #f0f2f5);
+}
+
+.gis-card-badge {
+  font-size: 0.64rem;
+  font-family: 'IBM Plex Mono', monospace;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(245, 196, 0, 0.12);
+  border: 1px solid rgba(245, 196, 0, 0.35);
+  color: var(--gold, #f5c400);
+}
+
+/* ── Preserved Campus Reference Image ── */
+.gis-campus-ref-wrap {
+  position: relative;
+  width: 100%;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  background: #0b0e13;
+}
+
+.gis-campus-ref-wrap .campus-map-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 210px;
+  object-fit: cover;
+  user-select: none;
+}
+
+.gis-campus-hotspots {
+  position: absolute;
+  inset: 0;
+}
+
+.gis-hotspot-btn {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: rgba(59, 130, 246, 0.85);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.gis-hotspot-btn:hover,
+.gis-hotspot-btn.active {
+  transform: translate(-50%, -50%) scale(1.35);
+  background: var(--gold, #f5c400);
+  box-shadow: 0 0 0 4px rgba(245, 196, 0, 0.35);
+  z-index: 4;
+}
+
+.gis-hotspot-label {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(11, 14, 19, 0.9);
+  color: #f8fafc;
+  font-size: 0.6rem;
+  padding: 2px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.gis-hotspot-btn:hover .gis-hotspot-label,
+.gis-hotspot-btn.active .gis-hotspot-label {
+  opacity: 1;
+}
+
+.gis-ref-caption {
+  font-size: 0.68rem;
+  color: var(--muted, #8a94a6);
+  line-height: 1.4;
+}
+
+/* ── Sloped / Isometric Building Floor Locator ── */
+.iso-building-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 10px;
+  border-radius: 5px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.03), rgba(245, 196, 0, 0.04));
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  overflow: hidden;
+}
+
+.iso-elevation-rail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 56px;
+  flex-shrink: 0;
+}
+
+.iso-elevation-line {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 50%;
+  width: 2px;
+  background: linear-gradient(to bottom, rgba(245, 196, 0, 0.5), rgba(148, 163, 184, 0.25));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.iso-floor-btn {
+  position: relative;
+  z-index: 2;
+  width: 48px;
+  padding: 3px 4px;
+  border-radius: 3px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+  background: var(--bg, #0b0e13);
+  color: var(--muted, #8a94a6);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.64rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.iso-floor-btn:hover {
+  border-color: var(--gold, #f5c400);
+  color: var(--text, #f0f2f5);
+}
+
+.iso-floor-btn.active {
+  background: var(--gold, #f5c400);
+  border-color: var(--gold, #f5c400);
+  color: #0b0e13;
+  font-weight: 700;
+  transform: translateX(3px);
+}
+
+.iso-stack-viewport {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  perspective: 680px;
+  min-height: 190px;
+  padding: 8px 0;
+}
+
+.iso-floor-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 148px;
+  transform-style: preserve-3d;
+}
+
+.iso-floor-layer {
+  position: relative;
+  height: 20px;
+  border-radius: 3px;
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  transform: rotateX(46deg) rotateZ(-22deg);
+  transform-origin: center center;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+}
+
+.iso-floor-layer:hover {
+  background: rgba(245, 196, 0, 0.16);
+  border-color: rgba(245, 196, 0, 0.55);
+}
+
+.iso-floor-layer.active {
+  background: rgba(245, 196, 0, 0.28);
+  border-color: var(--gold, #f5c400);
+  transform: rotateX(46deg) rotateZ(-22deg) translate3d(10px, -4px, 8px);
+  box-shadow: -6px 8px 16px rgba(245, 196, 0, 0.22);
+  z-index: 3;
+}
+
+.iso-floor-layer.basement {
+  background: rgba(56, 189, 248, 0.08);
+  border-style: dashed;
+}
+
+.iso-floor-layer.basement.active {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: #38bdf8;
+  box-shadow: -6px 8px 16px rgba(56, 189, 248, 0.22);
+}
+
+.iso-layer-code {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--text, #f0f2f5);
+}
+
+.iso-incident-beacon {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gold, #f5c400);
+  box-shadow: 0 0 0 3px rgba(245, 196, 0, 0.4);
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.iso-floor-layer.active .iso-incident-beacon {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.iso-disclaimer {
+  font-size: 0.64rem;
+  color: var(--muted, #8a94a6);
+  line-height: 1.35;
+}
+
+.gis-indoor-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gis-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.gis-area-chip {
+  padding: 4px 8px;
+  border-radius: 3px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  background: var(--bg, #0b0e13);
+  color: var(--muted, #8a94a6);
+  font-size: 0.66rem;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.gis-area-chip:hover,
+.gis-area-chip.active {
+  border-color: var(--gold, #f5c400);
+  color: var(--gold, #f5c400);
+  background: rgba(245, 196, 0, 0.1);
+}
+
+.gis-field-input {
+  width: 100%;
+  background: var(--bg, #0b0e13);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+  border-radius: 4px;
+  color: var(--text, #f0f2f5);
+  padding: 7px 10px;
+  font-size: 0.74rem;
+  font-family: inherit;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.gis-field-input:focus {
+  border-color: var(--gold, #f5c400);
+}
+
+/* ── Responsive Breakpoints ── */
+@media (max-width: 1080px) {
+  .gis-workspace {
+    grid-template-columns: 1fr;
+  }
+  .gis-map-card {
+    min-height: 460px;
+  }
+}
+
+@media (max-width: 640px) {
+  .gis-map-viewport {
+    min-height: 340px;
+  }
+  .gis-tool-btn .gis-btn-text {
+    display: none;
+  }
+}

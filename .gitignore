@@ -1,0 +1,57 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Database
+*.sqlite3
+*.db
+
+# Django stuff
+*.log
+local_settings.py
+
+# Migrations cache only (NOT actual migrations)
+*/migrations/__pycache__/
+
+# Static & media (production builds only)
+staticfiles/
+media/
+
+# Environment
+.env
+.env.*
+!.env.example
+.venv
+env/
+venv/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Coverage / testing
+htmlcov/
+.coverage
+.pytest_cache/
+
+# Docker
+docker-compose.override.yml
+
+devlog.txt
+
+# AI agent skills
+.agent
+.agents
+.augment
+.claude
+.cline
+.github/copilot*
+.kilocode
+.qoder
+.qwen
+.roo
+.trae
+.windsurf
