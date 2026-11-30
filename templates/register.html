@@ -472,12 +472,14 @@
       display: flex;
       gap: 8px;
       align-items: stretch;
+      width: 100%;
       margin-top: 8px;
     }
 
     /* ── BUTTONS ── */
     .btn-login {
       width: 100%;
+      min-height: 52px;
       background: var(--gold-fill);
       color: var(--on-gold);
       font-family: 'IBM Plex Mono', monospace;
@@ -509,7 +511,8 @@
     .btn-login:hover:not(:disabled) .shimmer { animation: shimmer 0.7s ease; }
 
     .btn-register {
-      flex: 0 0 auto;
+      flex: 0 0 130px;
+      min-height: 52px;
       background: transparent;
       color: var(--gold);
       font-family: 'IBM Plex Mono', monospace;
@@ -524,12 +527,21 @@
       align-items: center;
       justify-content: center;
       gap: 10px;
-      margin-top: 8px;
+      margin-top: 0;
       transition: background 0.2s, color 0.2s, transform 0.15s;
       position: relative;
       overflow: hidden;
     }
     .btn-register:hover { background: var(--gold-fill); color: var(--on-gold); transform: translateY(-1px); }
+
+    /* Continue / Submit sa loob ng row: kasing taas ng Back at sakop ang natitirang lapad */
+    .step-nav-row .btn-login {
+      flex: 1 1 0;
+      width: auto;
+      min-width: 0;
+      min-height: 52px;
+      margin: 0;
+    }
 
     /* Shake animation for blocked advance */
     .shake { animation: shake 0.4s ease; }
@@ -649,6 +661,10 @@
     @media (max-width: 768px) {
       nav { padding: 16px 20px; }
       footer { padding: 16px 20px; flex-direction: column; gap: 12px; text-align: center; }
+    }
+    @media (max-width: 480px) {
+      .step-nav-row .btn-register { flex-basis: 110px; padding-left: 12px; padding-right: 12px; }
+      .step-nav-row .btn-login { padding-left: 12px; padding-right: 12px; letter-spacing: 0.12em; }
     }
   </style>
 </head>
@@ -874,7 +890,7 @@
                 <span class="material-symbols-outlined mi-16" aria-hidden="true">arrow_back</span>
                 Back
               </button>
-              <button type="button" class="btn-login" id="btn-next-2" style="flex:1;margin-top:8px;" onclick="goToStep(3)">
+              <button type="button" class="btn-login" id="btn-next-2" onclick="goToStep(3)">
                 <span class="shimmer"></span>
                 <span>Continue</span>
                 <span class="material-symbols-outlined mi-16" aria-hidden="true">arrow_forward</span>
@@ -923,7 +939,7 @@
                 <span class="material-symbols-outlined mi-16" aria-hidden="true">arrow_back</span>
                 Back
               </button>
-              <button type="submit" class="btn-login" id="reg-submit-btn" style="flex:1;">
+              <button type="submit" class="btn-login" id="reg-submit-btn">
                 <span class="shimmer"></span>
                 <span id="reg-btn-text">Create Account</span>
                 <span class="material-symbols-outlined mi-16" aria-hidden="true">arrow_forward</span>
