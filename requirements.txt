@@ -17,4 +17,5 @@ scipy==1.18.1
 sqlparse==0.5.5
 threadpoolctl==3.8.0
 tzdata==2026.6
+resend==2.56.2
 
