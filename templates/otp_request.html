@@ -1,7 +1,114 @@
-{% for m in messages %}<p>{{ m }}</p>{% endfor %}
-<h2>Nakalimutan ang password</h2>
-<form method="post">
-  {% csrf_token %}
-  <input type="email" name="email" placeholder="Email" required>
-  <button type="submit">Magpadala ng code</button>
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Sentinel — Reset Password{% endblock %}
+
+{% block content %}
+<div class="grid-bg"></div>
+
+<!-- NAV -->
+<nav>
+  <a class="nav-logo" href="{% url 'landing' %}"><span>SENTI</span>NEL</a>
+  <div class="nav-actions">
+    <button type="button" class="nav-theme-btn" data-theme-toggle title="Switch to light mode" aria-label="Switch to light mode" aria-pressed="false">
+      <span class="material-symbols-outlined mi-16 theme-toggle-icon" aria-hidden="true">light_mode</span>
+      <span class="nav-theme-btn-label">Light</span>
+    </button>
+    <a class="nav-cta" href="{% url 'login' %}">
+      <span class="material-symbols-outlined mi-16" aria-hidden="true">arrow_back</span>
+      Login
+    </a>
+  </div>
+</nav>
+
+<!-- STATUS BAR -->
+<div class="status-bar">
+  <div class="status-bar-inner">
+    <span><span class="dot"></span>Credential Recovery Portal — Verified Email Required</span>
+    <span><span class="dot"></span>Single-Use Encrypted Reset Tokens Active</span>
+    <span><span class="dot"></span>Emergency Dashboard Online</span>
+    <span><span class="dot"></span>Credential Recovery Portal — Verified Email Required</span>
+    <span><span class="dot"></span>Single-Use Encrypted Reset Tokens Active</span>
+    <span><span class="dot"></span>Emergency Dashboard Online</span>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="page-body">
+
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+    <div class="panel-radar">
+      <div class="radar-ring"></div>
+      <div class="radar-ring"></div>
+      <div class="radar-ring"></div>
+      <div class="radar-cross"></div>
+      <div class="radar-sweep"></div>
+    </div>
+
+    <div class="left-eyebrow">Account Recovery</div>
+
+    <h1 class="left-title">
+      <span class="accent">RESET</span><br>
+      <span class="outline">ACCESS</span><br>
+      <span style="font-size: 0.4em; color: var(--muted); letter-spacing: 0.12em; font-weight: 400; -webkit-text-stroke: 0;">CREDENTIALS RECOVERY<br>PROTOCOL</span>
+    </h1>
+
+    <p class="left-desc">
+      Forgotten your password? Enter your registered email address and we will issue a secure, 6-digit reset code.
+    </p>
+
+    <div class="info-blocks">
+      <div class="info-block">
+        <div class="info-block-icon">
+          <span class="material-symbols-outlined mi-24" aria-hidden="true">mark_email_read</span>
+        </div>
+        <div class="info-block-text">
+          <span class="info-block-label">Verification</span>
+          <span class="info-block-value">Registered Email Token</span>
+        </div>
+      </div>
+      <div class="info-block">
+        <div class="info-block-icon">
+          <span class="material-symbols-outlined mi-24" aria-hidden="true">shield</span>
+        </div>
+        <div class="info-block-text">
+          <span class="info-block-label">Security</span>
+          <span class="info-block-value live">Single-Use Code</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div class="coord-tag">AUTH // RECOVERY-01</div>
+
+    <div class="login-box">
+      <div class="login-box-header">
+        <div class="login-eyebrow">
+          <span class="pulse"></span>
+          <span>Password Recovery</span>
+        </div>
+        <h2 class="login-title">Reset Password</h2>
+        <p class="login-sub">Enter the email address linked to your Sentinel account to receive reset instructions.</p>
+      </div>
+
+      {% for m in messages %}<div class="form-alert show"><span>{{ m }}</span></div>{% endfor %}
+<form method="post">{% csrf_token %}
+<div class="form-group"><label class="form-label" for="id_email">Registered Email</label><div class="input-wrap"><input class="form-input" id="id_email" name="email" type="email" required><span class="input-line"></span></div></div>
+<button class="btn-login" type="submit"><span>Send Reset Code</span></button>
+<button class="btn-register" type="button" style="margin-top:10px" onclick="window.location.href='{% url 'login' %}'"><span>Back to Sign In</span></button>
 </form>
+<div class="login-note">
+        <strong>// Recovery Policy:</strong> For account protection, we display the same confirmation whether or not an email is registered.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  <div class="footer-logo">SENTINEL</div>
+  <span class="footer-copy">© 2026 SENTINEL. School Emergency Response Platform.</span>
+</footer>
+{% endblock %}
