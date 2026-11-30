@@ -1,3 +1,4 @@
+import logging
 import secrets
 import time
 
@@ -25,6 +26,7 @@ def otp_request(request):
             user = get_user_model().objects.filter(
                 email__iexact=email, is_active=True
             ).first()
+            logging.warning("OTP: may account = %s", bool(user))
             if user:
                 code = f"{secrets.randbelow(1_000_000):06d}"
                 cache.set(f"otp:{email}", {
@@ -33,14 +35,19 @@ def otp_request(request):
                     "tries": 0,
                     "expires": time.time() + 600,
                 }, 600)
-                send_mail(
-                    "Sentinel RCI password reset code",
-                    f"Ang code mo ay {code}. Valid ito sa loob ng 10 minuto. "
-                    "Kung hindi ikaw ang humiling, balewalain ito.",
-                    None,
-                    [user.email],
-                    fail_silently=True,
-                )
+                try:
+                    send_mail(
+                        "Sentinel RCI password reset code",
+                        f"Ang code mo ay {code}. Valid ito sa loob ng 10 minuto. "
+                        "Kung hindi ikaw ang humiling, balewalain ito.",
+                        None,
+                        [user.email],
+                    )
+                    logging.warning("OTP: tinanggap ng Resend ang email")
+                except Exception:
+                    logging.exception("OTP: pumalya ang pagpapadala")
+        else:
+            logging.warning("OTP: naka-limit pa, maghintay muna")
         # pareho ang mensahe may account man o wala
         messages.info(request, "Kung rehistrado ang email, may code kang matatanggap.")
         return redirect("otp_confirm")
