@@ -22,6 +22,10 @@ class Command(BaseCommand):
 
         if email and field != "email" and hasattr(user, "email"):
             user.email = email
+
+        if hasattr(user, "role"):
+            user.role = User.Role.ADMIN
+
         user.is_staff = True
         user.is_superuser = True
         user.is_active = True
@@ -29,5 +33,6 @@ class Command(BaseCommand):
         user.save()
 
         self.stdout.write(
-            f"Admin '{username}' {'ginawa' if created else 'na-update'}."
+            f"Admin '{username}' {'ginawa' if created else 'na-update'} "
+            f"(role={getattr(user, 'role', None)})."
         )
