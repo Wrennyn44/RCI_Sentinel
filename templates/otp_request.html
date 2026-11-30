@@ -1,0 +1,7 @@
+{% for m in messages %}<p>{{ m }}</p>{% endfor %}
+<h2>Nakalimutan ang password</h2>
+<form method="post">
+  {% csrf_token %}
+  <input type="email" name="email" placeholder="Email" required>
+  <button type="submit">Magpadala ng code</button>
+</form>

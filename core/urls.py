@@ -1,7 +1,7 @@
 from django.urls import path
 
 from core import views
-
+from . import otp_reset
 
 urlpatterns = [
     path("", views.landing_page, name="landing"),
@@ -13,6 +13,8 @@ urlpatterns = [
     path("password-reset/done/", views.SentinelPasswordResetDoneView.as_view(), name="password_reset_done"),
     path("reset/<uidb64>/<token>/", views.SentinelPasswordResetConfirmView.as_view(), name="password_reset_confirm"),
     path("reset/done/", views.SentinelPasswordResetCompleteView.as_view(), name="password_reset_complete"),
+    path("forgot/", otp_reset.otp_request, name="otp_request"),
+    path("forgot/code/", otp_reset.otp_confirm, name="otp_confirm"),
     path("dashboard/", views.dashboard, name="dashboard"),
     path("livemap/", views.livemap, name="livemap"),
     path("api/dashboard-stats/", views.dashboard_stats_api, name="dashboard_stats_api"),

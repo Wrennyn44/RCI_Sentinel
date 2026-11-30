@@ -1,0 +1,11 @@
+{% for m in messages %}<p>{{ m }}</p>{% endfor %}
+{% for e in errors %}<p>{{ e }}</p>{% endfor %}
+<h2>Ilagay ang code</h2>
+<form method="post">
+  {% csrf_token %}
+  <input name="code" inputmode="numeric" maxlength="6" placeholder="6-digit code" required>
+  <input type="password" name="password" placeholder="Bagong password" required>
+  <input type="password" name="password2" placeholder="Ulitin ang password" required>
+  <button type="submit">Palitan ang password</button>
+</form>
+<a href="{% url 'otp_request' %}">Humiling ng bagong code</a>
