@@ -101,6 +101,16 @@ DATABASES = {
 }
 
 
+# Postgres sa Render; SQLite kapag walang DATABASE_URL (local)
+if os.environ.get("DATABASE_URL"):
+    import dj_database_url
+
+    DATABASES["default"] = dj_database_url.config(
+        conn_max_age=600,
+        conn_health_checks=True,
+    )
+
+
 # Password validation
 # https://docs.djangoproject.com/en/6.0/ref/settings/#auth-password-validators
 
