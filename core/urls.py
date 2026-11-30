@@ -23,6 +23,7 @@ urlpatterns = [
     path("api/activity-chart/", views.activity_chart_api, name="activity_chart_api"),
     path("report/", views.report, name="report"),
     path("api/report-incident/", views.report_incident_api, name="report_incident_api"),
+    path("api/incidents/<uuid:incident_uuid>/media/", views.incident_media, name="incident_media"),
     path("api/chatbot/", views.chatbot_api, name="chatbot_api"),
     path("api/classify-incident/", views.classify_incident_api, name="classify_incident_api"),
     path("incidents/", views.incidents, name="incidents"),

@@ -208,6 +208,14 @@
           <span class="material-symbols-outlined mi-18 type-check" aria-hidden="true">check</span>
         </button>
       </div>
+      <button type="button" class="quick-camera-button" id="quickCameraButton">
+        <span class="material-symbols-outlined mi-24" aria-hidden="true">photo_camera</span>
+        <span class="quick-camera-copy">
+          <strong>USE CAMERA TO REPORT</strong>
+          <small>Capture evidence and confirm your location</small>
+        </span>
+        <span class="material-symbols-outlined mi-20 quick-camera-arrow" aria-hidden="true">arrow_forward</span>
+      </button>
     </div>
 
     <!-- STEP 2: Location + Details -->
@@ -301,8 +309,179 @@
 
 </div>
 
+<div class="quick-report-overlay" id="quickReportOverlay" aria-hidden="true">
+  <section class="quick-report-dialog" role="dialog" aria-modal="true" aria-labelledby="quickReportTitle">
+    <div class="quick-report-header">
+      <div>
+        <div class="drawer-title" id="quickReportTitle">QUICK CAMERA REPORT</div>
+        <div class="drawer-sub">Review your evidence and location before submission</div>
+      </div>
+      <button type="button" class="drawer-close-btn" id="quickReportClose" aria-label="Close camera report">
+        <span class="material-symbols-outlined mi-16" aria-hidden="true">close</span>
+      </button>
+    </div>
+    <div class="quick-report-content" id="quickReportContent">
+      <div class="quick-camera-stage" id="quickCameraStage">
+        <video id="quickCameraLive" autoplay playsinline muted></video>
+        <img id="quickPhotoPreview" alt="Captured emergency preview" hidden>
+        <video id="quickVideoPreview" controls playsinline hidden></video>
+        <div class="quick-camera-placeholder" id="quickCameraPlaceholder">
+          <span class="material-symbols-outlined mi-32" aria-hidden="true">videocam</span>
+          <span>Allow camera access to capture emergency evidence</span>
+        </div>
+      </div>
+      <div class="quick-camera-actions">
+        <button type="button" class="quick-action-button" id="quickCapturePhoto">
+          <span class="material-symbols-outlined mi-18" aria-hidden="true">photo_camera</span> PHOTO
+        </button>
+        <button type="button" class="quick-action-button" id="quickRecordVideo">
+          <span class="material-symbols-outlined mi-18" aria-hidden="true">radio_button_checked</span> RECORD VIDEO
+        </button>
+        <button type="button" class="quick-action-button" id="quickRetake" hidden>
+          <span class="material-symbols-outlined mi-18" aria-hidden="true">refresh</span> RETAKE
+        </button>
+        <label class="quick-action-button quick-file-action" for="quickMediaFile">
+          <span class="material-symbols-outlined mi-18" aria-hidden="true">upload_file</span> CHOOSE MEDIA
+        </label>
+        <input type="file" id="quickMediaFile" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" hidden>
+      </div>
+      <div class="quick-camera-status" id="quickCameraStatus" role="status">Requesting camera and location permission…</div>
+
+      <div class="quick-location-section">
+        <div class="drawer-section-label">DETECTED LOCATION — REVIEW AND ADJUST</div>
+        <div class="quick-map-preview" id="quickMapPreview" tabindex="0" role="application"
+             aria-label="Campus map preview. Click to move the location pin, or use arrow keys to adjust it."
+             data-map-image="{% static 'images/campus-map.png' %}">
+          <img src="{% static 'images/campus-map.png' %}" alt="Campus map for location adjustment" draggable="false">
+          <span class="quick-map-empty" id="quickMapEmpty">Waiting for GPS. You can set a manual pin on this map.</span>
+          <span class="quick-map-pin" id="quickMapPin" aria-hidden="true">
+            <span class="material-symbols-outlined mi-24">location_on</span>
+          </span>
+        </div>
+        <div class="quick-location-meta">
+          <span id="quickCoordinates">Location not detected</span>
+          <span class="quick-accuracy" id="quickAccuracy">GPS accuracy unavailable</span>
+        </div>
+        <div class="quick-camera-status" id="quickLocationStatus" role="status">Requesting current location…</div>
+      </div>
+
+      <div class="form-row quick-category-row" id="quickCategoryRow" hidden>
+        <label class="drawer-label" for="quickCategory">EMERGENCY CATEGORY</label>
+        <select class="drawer-select" id="quickCategory">
+          <option value="">Select a category</option>
+          <option value="fire">Fire</option>
+          <option value="med">Medical</option>
+          <option value="sec">Security</option>
+          <option value="accident">Accident</option>
+        </select>
+      </div>
+      <div class="form-row quick-description-row">
+        <label class="drawer-label" for="quickDescription">DESCRIPTION <span style="color:var(--muted);font-weight:400;">(Optional)</span></label>
+        <textarea class="drawer-textarea" id="quickDescription" rows="3" maxlength="2000"
+                  placeholder="Briefly describe what is happening."></textarea>
+      </div>
+      <div class="quick-report-error" id="quickReportError" role="alert" hidden></div>
+      <button type="button" class="quick-submit-button" id="quickSubmitButton" disabled>
+        <span class="material-symbols-outlined mi-18" aria-hidden="true">emergency</span>
+        SUBMIT EMERGENCY REPORT
+      </button>
+      <div class="quick-report-success" id="quickReportSuccess" hidden>
+        <strong>EMERGENCY REPORT SUBMITTED</strong>
+        <span id="quickSuccessId"></span>
+        <button type="button" class="quick-submit-button" id="quickSuccessClose">RETURN TO REPORT</button>
+      </div>
+    </div>
+  </section>
+</div>
 
 <style>
+/* Quick camera reporting */
+.quick-camera-button {
+  display:flex; align-items:center; gap:13px; width:100%; margin-top:4px;
+  padding:15px 16px; color:#e7fdff; text-align:left; cursor:pointer;
+  background:linear-gradient(110deg,rgba(0,188,212,.18),rgba(0,188,212,.07));
+  border:1px solid rgba(0,220,230,.58);
+  transition:transform .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.quick-camera-button:hover { transform:translateY(-2px); background:rgba(0,188,212,.2); box-shadow:0 8px 24px rgba(0,188,212,.16); }
+.quick-camera-button > .material-symbols-outlined { color:#43e4e6; flex-shrink:0; }
+.quick-camera-copy { display:flex; flex:1; flex-direction:column; gap:4px; min-width:0; }
+.quick-camera-copy strong { font-family:'IBM Plex Mono',monospace; font-size:.72rem; letter-spacing:.1em; }
+.quick-camera-copy small { color:var(--muted); font-size:.62rem; letter-spacing:.02em; }
+.quick-camera-arrow { color:#43e4e6; transition:transform .18s ease; }
+.quick-camera-button:hover .quick-camera-arrow { transform:translateX(3px); }
+.quick-report-overlay {
+  position:fixed; inset:0; z-index:600; display:none; align-items:center; justify-content:center;
+  padding:18px; background:rgba(5,7,14,.82); backdrop-filter:blur(5px);
+}
+.quick-report-overlay.open { display:flex; }
+.quick-report-dialog {
+  display:flex; flex-direction:column; width:min(620px,100%); max-height:min(92vh,920px);
+  background:var(--surface); border:1px solid var(--border); box-shadow:0 24px 80px rgba(0,0,0,.5);
+}
+.quick-report-header {
+  display:flex; align-items:center; justify-content:space-between; gap:14px; padding:16px 20px;
+  border-bottom:1px solid var(--border); background:var(--bg); flex-shrink:0;
+}
+.quick-report-content { display:flex; flex-direction:column; gap:14px; padding:18px 20px 20px; overflow-y:auto; }
+.quick-camera-stage {
+  position:relative; display:grid; place-items:center; overflow:hidden; min-height:210px;
+  aspect-ratio:16/9; background:#090b12; border:1px solid var(--border);
+}
+.quick-camera-stage[hidden],.quick-camera-actions[hidden],.quick-camera-status[hidden],
+.quick-location-section[hidden],.quick-description-row[hidden],.quick-submit-button[hidden] { display:none !important; }
+.quick-camera-stage video,.quick-camera-stage img { width:100%; height:100%; max-height:44vh; object-fit:contain; }
+.quick-camera-stage video[hidden],.quick-camera-stage img[hidden] { display:none; }
+.quick-camera-placeholder {
+  position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:10px; padding:20px; color:var(--muted); text-align:center; font-size:.7rem;
+}
+.quick-camera-placeholder[hidden] { display:none; }
+.quick-camera-placeholder .material-symbols-outlined { color:#43e4e6; }
+.quick-camera-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.quick-action-button {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:38px; padding:8px 11px;
+  color:var(--white); background:var(--bg); border:1px solid var(--border); cursor:pointer;
+  font:700 .62rem 'IBM Plex Mono',monospace; letter-spacing:.07em;
+}
+.quick-action-button:hover:not(:disabled) { color:#43e4e6; border-color:#43e4e6; }
+.quick-action-button[hidden] { display:none; }
+.quick-file-action { cursor:pointer; }
+.quick-camera-status { color:var(--muted); font-size:.65rem; line-height:1.5; }
+.quick-location-section { display:flex; flex-direction:column; gap:8px; }
+.quick-map-preview {
+  position:relative; min-height:170px; overflow:hidden; border:1px solid var(--border);
+  background:var(--bg); cursor:crosshair; touch-action:none;
+}
+.quick-map-preview img { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; opacity:.9; user-select:none; }
+.quick-map-empty {
+  position:absolute; left:50%; top:50%; z-index:1; width:80%; transform:translate(-50%,-50%);
+  color:var(--white); background:rgba(8,10,17,.78); padding:7px 10px; text-align:center;
+  font-size:.62rem; pointer-events:none;
+}
+.quick-map-empty[hidden] { display:none; }
+.quick-map-pin {
+  position:absolute; z-index:2; display:none; transform:translate(-50%,-100%); color:#ff4d63;
+  filter:drop-shadow(0 2px 3px rgba(0,0,0,.7)); pointer-events:none;
+}
+.quick-map-pin.visible { display:block; }
+.quick-location-meta { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; font-size:.63rem; color:var(--white); }
+.quick-location-section .quick-camera-status { color:var(--muted); }
+.quick-accuracy { color:var(--muted); }
+.quick-category-row[hidden] { display:none; }
+.quick-report-error { padding:10px 12px; color:#ff7777; background:rgba(255,68,68,.08); border:1px solid rgba(255,68,68,.4); font-size:.68rem; }
+.quick-report-error[hidden] { display:none; }
+.quick-submit-button {
+  display:flex; justify-content:center; align-items:center; gap:8px; width:100%; min-height:48px; padding:12px 16px;
+  color:var(--on-gold); background:var(--gold-fill); border:0; cursor:pointer;
+  font:700 .72rem 'IBM Plex Mono',monospace; letter-spacing:.1em; transition:background .18s ease, transform .18s ease;
+}
+.quick-submit-button:hover:not(:disabled) { background:var(--gold-hover); transform:translateY(-1px); }
+.quick-submit-button:disabled { opacity:.45; cursor:not-allowed; }
+.quick-report-success { display:flex; flex-direction:column; align-items:center; gap:12px; text-align:center; color:var(--success); font-size:.8rem; }
+.quick-report-success[hidden] { display:none; }
+.quick-report-success span { color:var(--gold); font: .68rem 'Syne Mono',monospace; }
+
 /* ── Reporter Banner ── */
 .reporter-banner {
   display: flex;
@@ -680,6 +859,11 @@
   .report-drawer { width:100vw; }
   .reporter-banner { flex-direction:column; align-items:flex-start; gap:6px; }
   .incident-type-grid { grid-template-columns:1fr 1fr; }
+  .quick-report-overlay { padding:8px; }
+  .quick-report-dialog { max-height:96vh; }
+  .quick-report-content { padding:13px; }
+  .quick-camera-stage { min-height:175px; }
+  .quick-map-preview { min-height:150px; }
 }
 
 .dash-content{
@@ -1184,6 +1368,450 @@ function resetDrawer(keepGeo) {
   document.getElementById('drawerNextLabel').textContent = 'SELECT TYPE';
   document.getElementById('drawerBackBtn').style.display = 'none';
 }
+
+var quickReportState = {
+  stream: null,
+  recorder: null,
+  media: null,
+  previewUrl: '',
+  latitude: null,
+  longitude: null,
+  accuracy: null,
+  locationMethod: '',
+  mapPinWithinBounds: false,
+  submissionToken: '',
+  cameraRequestId: 0,
+  locationRequestId: 0,
+  recordingTimer: null,
+  submitting: false,
+};
+var quickMapBounds = { west: 120.8936, east: 120.8956, north: 14.9076, south: 14.9056 };
+
+function quickSetLocation(latitude, longitude, accuracy, method) {
+  quickReportState.latitude = latitude;
+  quickReportState.longitude = longitude;
+  quickReportState.accuracy = accuracy;
+  quickReportState.locationMethod = method;
+  quickReportState.mapPinWithinBounds =
+    longitude >= quickMapBounds.west && longitude <= quickMapBounds.east &&
+    latitude >= quickMapBounds.south && latitude <= quickMapBounds.north;
+
+  var x = ((longitude - quickMapBounds.west) / (quickMapBounds.east - quickMapBounds.west)) * 100;
+  var y = ((quickMapBounds.north - latitude) / (quickMapBounds.north - quickMapBounds.south)) * 100;
+  var pin = document.getElementById('quickMapPin');
+  var empty = document.getElementById('quickMapEmpty');
+  var coordinates = document.getElementById('quickCoordinates');
+  var accuracyLabel = document.getElementById('quickAccuracy');
+  pin.style.left = Math.max(2, Math.min(98, x)) + '%';
+  pin.style.top = Math.max(4, Math.min(96, y)) + '%';
+  pin.classList.add('visible');
+  empty.hidden = true;
+  coordinates.textContent = latitude.toFixed(6) + ', ' + longitude.toFixed(6);
+  if (method === 'gps') {
+    accuracyLabel.textContent = 'GPS accuracy ±' + Math.round(accuracy) + ' m';
+  } else {
+    accuracyLabel.textContent = 'Manual map pin';
+  }
+  if (!quickReportState.mapPinWithinBounds) {
+    empty.hidden = false;
+    empty.textContent = 'GPS is outside the campus map area. Tap the map to place a campus pin.';
+    pin.classList.remove('visible');
+  }
+  quickUpdateSubmitAvailability();
+}
+
+function quickUpdateSubmitAvailability() {
+  var selectedCategory = reportState.types[0] || reportState.type ||
+    document.getElementById('quickCategory').value;
+  var hasCoordinates = Number.isFinite(quickReportState.latitude) &&
+    Number.isFinite(quickReportState.longitude);
+  document.getElementById('quickSubmitButton').disabled =
+    !quickReportState.media || !hasCoordinates || !quickReportState.mapPinWithinBounds ||
+    !selectedCategory || quickReportState.submitting;
+}
+
+function quickStopCamera() {
+  if (quickReportState.recordingTimer) {
+    clearTimeout(quickReportState.recordingTimer);
+    quickReportState.recordingTimer = null;
+  }
+  if (quickReportState.stream) {
+    quickReportState.stream.getTracks().forEach(function (track) { track.stop(); });
+    quickReportState.stream = null;
+  }
+  var live = document.getElementById('quickCameraLive');
+  live.srcObject = null;
+}
+
+function quickClearPreview() {
+  if (quickReportState.previewUrl) {
+    URL.revokeObjectURL(quickReportState.previewUrl);
+    quickReportState.previewUrl = '';
+  }
+  quickReportState.media = null;
+  document.getElementById('quickPhotoPreview').hidden = true;
+  document.getElementById('quickVideoPreview').hidden = true;
+  document.getElementById('quickVideoPreview').removeAttribute('src');
+  document.getElementById('quickRetake').hidden = true;
+  document.getElementById('quickCapturePhoto').hidden = false;
+  document.getElementById('quickRecordVideo').hidden = false;
+  document.getElementById('quickCameraPlaceholder').hidden = false;
+}
+
+function quickSetCapturedMedia(blob, filename, contentType) {
+  quickClearPreview();
+  quickReportState.media = new File([blob], filename, { type: contentType || blob.type });
+  quickReportState.previewUrl = URL.createObjectURL(quickReportState.media);
+  document.getElementById('quickCameraPlaceholder').hidden = true;
+  document.getElementById('quickCapturePhoto').hidden = true;
+  document.getElementById('quickRecordVideo').hidden = true;
+  document.getElementById('quickRetake').hidden = false;
+  if (quickReportState.media.type.indexOf('video/') === 0) {
+    var videoPreview = document.getElementById('quickVideoPreview');
+    videoPreview.src = quickReportState.previewUrl;
+    videoPreview.hidden = false;
+  } else {
+    var photoPreview = document.getElementById('quickPhotoPreview');
+    photoPreview.src = quickReportState.previewUrl;
+    photoPreview.hidden = false;
+  }
+  quickStopCamera();
+  document.getElementById('quickCameraLive').hidden = true;
+  document.getElementById('quickCameraStatus').textContent =
+    'Preview your captured media. Retake it if needed before submitting.';
+  quickUpdateSubmitAvailability();
+}
+
+function quickStartCamera() {
+  var status = document.getElementById('quickCameraStatus');
+  var requestId = ++quickReportState.cameraRequestId;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    status.textContent = 'Camera access is not available in this browser. You can choose a media file instead.';
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: 'environment' } },
+    audio: false,
+  }).then(function (stream) {
+    if (requestId !== quickReportState.cameraRequestId ||
+        !document.getElementById('quickReportOverlay').classList.contains('open')) {
+      stream.getTracks().forEach(function (track) { track.stop(); });
+      return;
+    }
+    quickReportState.stream = stream;
+    var live = document.getElementById('quickCameraLive');
+    live.srcObject = stream;
+    live.hidden = false;
+    document.getElementById('quickCameraPlaceholder').hidden = true;
+    status.textContent = 'Camera ready. Capture a photo or record a short video.';
+  }).catch(function () {
+    status.textContent = 'Camera permission was denied or no camera is available. You can choose a media file instead.';
+  });
+}
+
+function quickRequestLocation() {
+  var status = document.getElementById('quickLocationStatus');
+  var requestId = ++quickReportState.locationRequestId;
+  if (!navigator.geolocation) {
+    status.textContent = 'GPS is unavailable in this browser. Set a location by tapping the campus map.';
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(function (position) {
+    if (requestId !== quickReportState.locationRequestId ||
+        !document.getElementById('quickReportOverlay').classList.contains('open')) return;
+    quickSetLocation(
+      position.coords.latitude,
+      position.coords.longitude,
+      position.coords.accuracy,
+      'gps'
+    );
+    if (!quickReportState.mapPinWithinBounds) {
+      status.textContent = 'GPS location detected, but it is outside the campus map. Place a pin on the map to confirm the incident location.';
+    } else {
+      status.textContent = 'GPS location detected. Review the pin and accuracy, then adjust the pin if necessary.';
+    }
+  }, function (error) {
+    if (requestId !== quickReportState.locationRequestId ||
+        !document.getElementById('quickReportOverlay').classList.contains('open')) return;
+    var message = error && error.code === 1
+      ? 'Location permission was denied. Tap the campus map to select the location manually.'
+      : 'Unable to detect GPS location. Tap the campus map to select the location manually.';
+    status.textContent = message;
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+}
+
+function quickOpenReport() {
+  quickStopCamera();
+  quickClearPreview();
+  quickReportState.latitude = null;
+  quickReportState.longitude = null;
+  quickReportState.accuracy = null;
+  quickReportState.locationMethod = '';
+  quickReportState.mapPinWithinBounds = false;
+  quickReportState.submitting = false;
+  quickReportState.submissionToken = window.crypto && window.crypto.randomUUID
+    ? window.crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (char) {
+        var value = Math.random() * 16 | 0;
+        return (char === 'x' ? value : (value & 3 | 8)).toString(16);
+      });
+
+  document.getElementById('quickCameraLive').hidden = false;
+  document.getElementById('quickCameraStatus').textContent = 'Starting camera…';
+  document.getElementById('quickLocationStatus').textContent = 'Requesting current location…';
+  document.getElementById('quickCoordinates').textContent = 'Location not detected';
+  document.getElementById('quickAccuracy').textContent = 'GPS accuracy unavailable';
+  document.getElementById('quickMapEmpty').hidden = false;
+  document.getElementById('quickMapEmpty').textContent = 'Waiting for GPS. You can set a manual pin on this map.';
+  document.getElementById('quickMapPin').classList.remove('visible');
+  document.getElementById('quickReportError').hidden = true;
+  document.getElementById('quickReportSuccess').hidden = true;
+  document.getElementById('quickSubmitButton').hidden = false;
+  document.getElementById('quickSubmitButton').disabled = true;
+  document.getElementById('quickReportClose').disabled = false;
+  document.getElementById('quickDescription').value = '';
+  document.getElementById('quickMediaFile').value = '';
+  document.getElementById('quickCategoryRow').hidden = !!reportState.types.length;
+  document.getElementById('quickCategory').value = '';
+  document.getElementById('quickReportContent').querySelectorAll(
+    '.quick-camera-stage,.quick-camera-actions,.quick-camera-status,.quick-location-section,.quick-description-row'
+  ).forEach(function (element) { element.hidden = false; });
+  document.getElementById('quickReportOverlay').classList.add('open');
+  document.getElementById('quickReportOverlay').setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+  quickStartCamera();
+  quickRequestLocation();
+}
+
+function quickCloseReport() {
+  if (quickReportState.submitting) return;
+  quickReportState.cameraRequestId += 1;
+  quickReportState.locationRequestId += 1;
+  quickStopCamera();
+  if (quickReportState.recorder && quickReportState.recorder.state !== 'inactive') {
+    quickReportState.recorder.stop();
+  }
+  quickReportState.recorder = null;
+  quickClearPreview();
+  document.getElementById('quickReportOverlay').classList.remove('open');
+  document.getElementById('quickReportOverlay').setAttribute('aria-hidden', 'true');
+  document.body.style.overflow =
+    document.getElementById('reportDrawer').classList.contains('open') ? 'hidden' : '';
+}
+
+document.getElementById('quickCameraButton').addEventListener('click', quickOpenReport);
+document.getElementById('quickReportClose').addEventListener('click', quickCloseReport);
+document.getElementById('quickSuccessClose').addEventListener('click', quickCloseReport);
+document.getElementById('quickReportOverlay').addEventListener('click', function (event) {
+  if (event.target === this) quickCloseReport();
+});
+
+document.getElementById('quickCapturePhoto').addEventListener('click', function () {
+  var video = document.getElementById('quickCameraLive');
+  if (!quickReportState.stream || !video.videoWidth || !video.videoHeight) {
+    document.getElementById('quickCameraStatus').textContent = 'Wait for the camera preview or choose a media file.';
+    return;
+  }
+  var canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  canvas.toBlob(function (blob) {
+    if (!blob) {
+      document.getElementById('quickCameraStatus').textContent = 'Could not capture the photo. Please try again.';
+      return;
+    }
+    quickSetCapturedMedia(blob, 'emergency-evidence.jpg', 'image/jpeg');
+  }, 'image/jpeg', 0.9);
+});
+
+document.getElementById('quickRecordVideo').addEventListener('click', function () {
+  var status = document.getElementById('quickCameraStatus');
+  if (!quickReportState.stream || !window.MediaRecorder) {
+    status.textContent = 'Video recording is not supported or the camera is not ready. You can choose a media file instead.';
+    return;
+  }
+  if (quickReportState.recorder && quickReportState.recorder.state === 'recording') {
+    quickReportState.recorder.stop();
+    return;
+  }
+  var mimeTypes = ['video/mp4', 'video/webm;codecs=vp8', 'video/webm'];
+  var options = {};
+  for (var i = 0; i < mimeTypes.length; i++) {
+    if (MediaRecorder.isTypeSupported(mimeTypes[i])) {
+      options.mimeType = mimeTypes[i];
+      break;
+    }
+  }
+  var chunks = [];
+  try {
+    var recorder = new MediaRecorder(quickReportState.stream, options);
+    quickReportState.recorder = recorder;
+    recorder.addEventListener('dataavailable', function (event) {
+      if (event.data && event.data.size) chunks.push(event.data);
+    });
+    recorder.addEventListener('stop', function () {
+      if (quickReportState.recordingTimer) clearTimeout(quickReportState.recordingTimer);
+      quickReportState.recordingTimer = null;
+      document.getElementById('quickCapturePhoto').disabled = false;
+      document.querySelector('.quick-file-action').style.pointerEvents = '';
+      if (!document.getElementById('quickReportOverlay').classList.contains('open')) return;
+      if (!chunks.length) {
+        status.textContent = 'No video was captured. Please try again.';
+        return;
+      }
+      var type = recorder.mimeType || chunks[0].type || 'video/webm';
+      var extension = type.indexOf('mp4') !== -1 ? 'mp4' : 'webm';
+      quickSetCapturedMedia(new Blob(chunks, { type: type }), 'emergency-evidence.' + extension, type.split(';')[0]);
+    });
+    recorder.start();
+    document.getElementById('quickCapturePhoto').disabled = true;
+    document.querySelector('.quick-file-action').style.pointerEvents = 'none';
+    document.getElementById('quickRecordVideo').innerHTML =
+      '<span class="material-symbols-outlined mi-18" aria-hidden="true">stop_circle</span> STOP VIDEO';
+    status.textContent = 'Recording video. Recording stops automatically after 20 seconds.';
+    quickReportState.recordingTimer = setTimeout(function () {
+      if (recorder.state === 'recording') recorder.stop();
+    }, 20000);
+  } catch (error) {
+    status.textContent = 'Could not start video recording. Try capturing a photo instead.';
+  }
+});
+
+document.getElementById('quickRetake').addEventListener('click', function () {
+  quickClearPreview();
+  document.getElementById('quickCapturePhoto').disabled = false;
+  document.querySelector('.quick-file-action').style.pointerEvents = '';
+  document.getElementById('quickRecordVideo').innerHTML =
+    '<span class="material-symbols-outlined mi-18" aria-hidden="true">radio_button_checked</span> RECORD VIDEO';
+  quickStartCamera();
+  quickUpdateSubmitAvailability();
+});
+
+document.getElementById('quickMediaFile').addEventListener('change', function () {
+  var file = this.files && this.files[0];
+  if (!file) return;
+  quickSetCapturedMedia(file, file.name, file.type);
+});
+
+document.getElementById('quickMapPreview').addEventListener('click', function (event) {
+  if (event.target.closest('.quick-map-empty')) return;
+  var rect = this.getBoundingClientRect();
+  var x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+  var y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+  var longitude = quickMapBounds.west + x * (quickMapBounds.east - quickMapBounds.west);
+  var latitude = quickMapBounds.north - y * (quickMapBounds.north - quickMapBounds.south);
+  quickSetLocation(latitude, longitude, null, 'manual_pin');
+  document.getElementById('quickMapEmpty').hidden = true;
+  document.getElementById('quickLocationStatus').textContent = 'Manual campus pin selected. Confirm the marker position before submitting.';
+});
+
+document.getElementById('quickMapPreview').addEventListener('keydown', function (event) {
+  if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  if (quickReportState.latitude === null || quickReportState.longitude === null) {
+    document.getElementById('quickLocationStatus').textContent = 'Tap the map to place a pin before adjusting it with the arrow keys.';
+    return;
+  }
+  var step = 0.00002;
+  var latitude = quickReportState.latitude;
+  var longitude = quickReportState.longitude;
+  if (event.key === 'ArrowUp') latitude += step;
+  if (event.key === 'ArrowDown') latitude -= step;
+  if (event.key === 'ArrowRight') longitude += step;
+  if (event.key === 'ArrowLeft') longitude -= step;
+  quickSetLocation(latitude, longitude, null, 'manual_pin');
+  document.getElementById('quickLocationStatus').textContent = 'Manual campus pin selected.';
+});
+
+document.getElementById('quickCategory').addEventListener('change', quickUpdateSubmitAvailability);
+
+document.getElementById('quickSubmitButton').addEventListener('click', function () {
+  if (quickReportState.submitting) return;
+  var category = reportState.types[0] || reportState.type ||
+    document.getElementById('quickCategory').value;
+  if (!quickReportState.media || !category || !quickReportState.mapPinWithinBounds) {
+    document.getElementById('quickReportError').textContent =
+      'Capture media, choose an incident category, and confirm a campus location before submitting.';
+    document.getElementById('quickReportError').hidden = false;
+    return;
+  }
+
+  quickReportState.submitting = true;
+  document.getElementById('quickReportClose').disabled = true;
+  quickUpdateSubmitAvailability();
+  this.textContent = 'SUBMITTING…';
+  var formData = new FormData();
+  formData.append('category', category);
+  formData.append('categories', JSON.stringify(reportState.types.length ? reportState.types : [category]));
+  formData.append('severity', reportState.severity || 'med');
+  formData.append('description', document.getElementById('quickDescription').value.trim());
+  formData.append('location', quickReportState.locationMethod === 'gps' ? 'GPS Location' : 'Campus Map Pin');
+  formData.append('latitude', quickReportState.latitude);
+  formData.append('longitude', quickReportState.longitude);
+  formData.append('location_method', quickReportState.locationMethod);
+  formData.append('submission_token', quickReportState.submissionToken);
+  formData.append('media', quickReportState.media, quickReportState.media.name);
+  var csrfInput = document.querySelector('[name=csrfmiddlewaretoken]');
+  var csrfToken = csrfInput ? csrfInput.value :
+    ((document.cookie.split('; ').find(function (cookie) { return cookie.startsWith('csrftoken='); }) || '').split('=')[1] || '');
+
+  fetch('{% url 'report_incident_api' %}', {
+    method: 'POST',
+    headers: { 'Accept': 'application/json', 'X-CSRFToken': csrfToken },
+    credentials: 'same-origin',
+    body: formData,
+  }).then(function (response) {
+    return response.json().then(function (data) {
+      if (!response.ok) throw data;
+      return data;
+    });
+  }).then(function (data) {
+    if (!data.success) throw data;
+    quickReportState.submitting = false;
+    document.getElementById('quickReportClose').disabled = false;
+    var incident = data.incident || {};
+    if (incident.id) {
+      activeReportIncidents.unshift({
+        id: incident.id,
+        category: incident.type || category,
+        categories: incident.categories || [category],
+        severity: incident.severity || 'med',
+        location: incident.location || 'Campus',
+        location_display: incident.location || 'Campus',
+        latitude: incident.latitude,
+        longitude: incident.longitude,
+        location_method: quickReportState.locationMethod,
+        created_at: incident.created_at,
+        reported_at_display: incident.reported_at_display,
+        description: incident.desc || '',
+        status: 'active',
+      });
+      if (reportGeolocator) reportGeolocator.setIncidents(activeReportIncidents);
+    }
+    quickStopCamera();
+    document.getElementById('quickCameraStage').hidden = true;
+    document.querySelector('.quick-camera-actions').hidden = true;
+    document.querySelector('.quick-camera-status').hidden = true;
+    document.querySelector('.quick-location-section').hidden = true;
+    document.getElementById('quickCategoryRow').hidden = true;
+    document.querySelector('.quick-description-row').hidden = true;
+    document.getElementById('quickReportError').hidden = true;
+    document.getElementById('quickSubmitButton').hidden = true;
+    document.getElementById('quickSuccessId').textContent =
+      'REPORT ID: #' + String(data.id || incident.id || '').slice(0, 8).toUpperCase();
+    document.getElementById('quickReportSuccess').hidden = false;
+  }).catch(function (error) {
+    quickReportState.submitting = false;
+    document.getElementById('quickReportClose').disabled = false;
+    document.getElementById('quickSubmitButton').textContent = 'SUBMIT EMERGENCY REPORT';
+    document.getElementById('quickReportError').textContent =
+      error && error.errors ? Object.values(error.errors).join(' ') :
+      (error && error.error) || 'The report could not be submitted. Please try again.';
+    document.getElementById('quickReportError').hidden = false;
+    quickUpdateSubmitAvailability();
+  });
+});
 </script>
 
 {% endblock %}

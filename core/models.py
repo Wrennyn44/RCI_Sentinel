@@ -84,6 +84,11 @@ class SimpleEncryptor:
 encryptor = SimpleEncryptor()
 
 
+def incident_media_upload_to(instance, filename):
+    extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else "bin"
+    return f"incident_media/{instance.pk}/evidence.{extension}"
+
+
 # =========================
 # 📍 INCIDENT MODEL
 # =========================
@@ -107,6 +112,10 @@ class Incident(models.Model):
     category = models.CharField(max_length=20, choices=Category.choices)
     categories = models.JSONField(default=list, blank=True)
     description = models.TextField(blank=True, null=True)
+    media = models.FileField(upload_to=incident_media_upload_to, blank=True)
+    media_content_type = models.CharField(max_length=32, blank=True, default="")
+    reporter_session_id = models.CharField(max_length=64, blank=True, default="")
+    submission_token = models.UUIDField(null=True, blank=True, unique=True)
 
     location = models.CharField(max_length=255, blank=True, null=True)
     specific_location = models.CharField(max_length=255, blank=True, null=True)

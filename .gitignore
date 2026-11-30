@@ -1,3 +1,4 @@
+
 # Python cache
 __pycache__/
 *.py[cod]
@@ -23,7 +24,8 @@ media/
 .env
 .env.*
 !.env.example
-.venv
+.venv/
+.venv_luma/
 env/
 venv/
 
@@ -40,6 +42,7 @@ htmlcov/
 # Docker
 docker-compose.override.yml
 
+# Development logs
 devlog.txt
 
 # AI agent skills

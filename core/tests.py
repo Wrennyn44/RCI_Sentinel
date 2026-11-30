@@ -1,8 +1,11 @@
 import json
 import re
+import tempfile
 from unittest.mock import patch
 
 from django.core import mail
+from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -23,6 +26,13 @@ class PasswordResetFlowTests(TestCase):
             first_name="Juan",
             last_name="Dela Cruz",
         )
+        for key in (
+            f"otp_count:{self.user.email}",
+            f"otp_wait:{self.user.email}",
+            f"otp:{self.user.email}",
+        ):
+            cache.delete(key)
+            self.addCleanup(cache.delete, key)
 
     def test_login_page_contains_reset_password_button(self):
         response = self.client.get(reverse("login"))
@@ -75,6 +85,38 @@ class PasswordResetFlowTests(TestCase):
         )
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Invalid Reset Link")
+
+    def test_otp_reset_accepts_email_without_username(self):
+        response = self.client.post(
+            reverse("otp_request"),
+            {"email": self.user.email},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("otp_confirm"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.user.email])
+
+    def test_otp_reset_accepts_matching_optional_username(self):
+        response = self.client.post(
+            reverse("otp_request"),
+            {"email": self.user.email, "username": self.user.username},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("otp_confirm"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.user.email])
+
+    def test_otp_reset_does_not_send_code_for_mismatched_username(self):
+        response = self.client.post(
+            reverse("otp_request"),
+            {"email": self.user.email, "username": "different-user"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("otp_confirm"))
+        self.assertEqual(len(mail.outbox), 0)
 
 
 class IncidentReportingFlowTests(TestCase):
@@ -429,3 +471,216 @@ class GeolocationAndFloorLocatorTests(TestCase):
         inc = Incident.objects.get(id=body["id"])
         self.assertEqual(inc.category, "fire")
         self.assertEqual(inc.categories, ["fire", "med", "accident"])
+
+
+class QuickCameraReportTests(TestCase):
+    def setUp(self):
+        self.media_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.media_dir.cleanup)
+        self.settings_override = override_settings(MEDIA_ROOT=self.media_dir.name)
+        self.settings_override.enable()
+        self.addCleanup(self.settings_override.disable)
+        self.url = reverse("report_incident_api")
+        self.image_bytes = b"\xff\xd8\xff\xe0sentinel-test-image"
+        self.payload = {
+            "category": "sec",
+            "categories": json.dumps(["sec"]),
+            "description": "Smoke near the entrance.",
+            "location": "Campus Map Pin",
+            "latitude": "14.9066",
+            "longitude": "120.8946",
+            "location_method": "manual_pin",
+            "submission_token": "6a4efdfa-1394-4f07-9a7f-d3c30a055643",
+        }
+
+    def image_upload(self):
+        return SimpleUploadedFile(
+            "evidence.jpg",
+            self.image_bytes,
+            content_type="image/jpeg",
+        )
+
+    def test_public_report_page_does_not_expose_existing_incidents(self):
+        Incident.objects.create(
+            category=Incident.Category.SECURITY,
+            description="Confidential responder detail",
+            location="Restricted location",
+        )
+
+        response = self.client.get(reverse("report"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "USE CAMERA TO REPORT")
+        self.assertNotContains(response, "Confidential responder detail")
+        self.assertNotContains(response, "Restricted location")
+
+    @patch(
+        "core.views.classify_incident",
+        return_value={"category": "sec", "label": "Security", "confidence_percent": 80.0},
+    )
+    def test_guest_can_submit_evidence_and_only_same_session_can_view_it(self, _classify):
+        report_page = self.client.get(reverse("report"))
+        self.assertEqual(report_page.status_code, 200)
+        self.assertContains(report_page, "USE CAMERA TO REPORT")
+
+        response = self.client.post(self.url, dict(self.payload, media=self.image_upload()))
+
+        self.assertEqual(response.status_code, 200)
+        incident = Incident.objects.get(id=response.json()["id"])
+        self.assertIsNone(incident.reported_by)
+        self.assertEqual(incident.reporter_session_id, self.client.session["quick_reporter_id"])
+        self.assertEqual(incident.latitude, 14.9066)
+        self.assertEqual(incident.longitude, 120.8946)
+        self.assertEqual(incident.media_content_type, "image/jpeg")
+        self.assertTrue(incident.media.name.startswith(f"incident_media/{incident.id}/"))
+        media_url = response.json()["incident"]["media_url"]
+        self.assertTrue(media_url)
+
+        media_response = self.client.get(media_url)
+        self.assertEqual(media_response.status_code, 200)
+        self.assertEqual(media_response["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(b"".join(media_response.streaming_content), self.image_bytes)
+        media_response.close()
+
+        another_client = self.client_class()
+        self.assertEqual(another_client.get(media_url).status_code, 404)
+
+    @patch(
+        "core.views.classify_incident",
+        return_value={"category": "sec", "label": "Security", "confidence_percent": 80.0},
+    )
+    def test_submission_token_prevents_duplicate_incidents(self, _classify):
+        first = self.client.post(self.url, dict(self.payload, media=self.image_upload()))
+        second = self.client.post(self.url, dict(self.payload, media=self.image_upload()))
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(first.json()["id"], second.json()["id"])
+        self.assertEqual(Incident.objects.count(), 1)
+
+    @patch(
+        "core.views.classify_incident",
+        return_value={"category": "sec", "label": "Security", "confidence_percent": 80.0},
+    )
+    def test_camera_report_allows_empty_description(self, _classify):
+        response = self.client.post(
+            self.url,
+            dict(self.payload, description="", media=self.image_upload()),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        incident = Incident.objects.get(id=response.json()["id"])
+        self.assertEqual(incident.description, "")
+
+    def test_quick_report_rejects_mismatched_media_and_invalid_coordinates(self):
+        bad_media = SimpleUploadedFile(
+            "evidence.jpg",
+            b"not an image",
+            content_type="image/jpeg",
+        )
+        invalid_media = self.client.post(self.url, dict(self.payload, media=bad_media))
+        self.assertEqual(invalid_media.status_code, 400)
+        self.assertIn("media", invalid_media.json()["errors"])
+
+        invalid_location = dict(self.payload, latitude="95", media=self.image_upload())
+        invalid_coordinates = self.client.post(self.url, invalid_location)
+        self.assertEqual(invalid_coordinates.status_code, 400)
+        self.assertIn("latitude", invalid_coordinates.json()["errors"])
+        self.assertEqual(Incident.objects.count(), 0)
+
+    @patch(
+        "core.views.classify_incident",
+        return_value={"category": "sec", "label": "Security", "confidence_percent": 80.0},
+    )
+    def test_guest_can_upload_webm_video(self, _classify):
+        video = SimpleUploadedFile(
+            "evidence.webm",
+            b"\x1a\x45\xdf\xa3sentinel-test-video",
+            content_type="video/webm",
+        )
+        response = self.client.post(
+            self.url,
+            dict(self.payload, submission_token="f1075826-8216-4d49-9e2b-12caddc4d6fd", media=video),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        incident = Incident.objects.get(id=response.json()["id"])
+        self.assertEqual(incident.media_content_type, "video/webm")
+
+    @patch(
+        "core.views.classify_incident",
+        return_value={"category": "sec", "label": "Security", "confidence_percent": 80.0},
+    )
+    def test_guest_account_report_uses_its_session_not_shared_guest_user(self, _classify):
+        guest = User.objects.create_user(
+            username="guest",
+            email="guest@sentinel.local",
+            student_id="GUEST",
+            first_name="Guest",
+            last_name="Reporter",
+        )
+        self.client.force_login(guest)
+        response = self.client.post(
+            self.url,
+            dict(self.payload, submission_token="6be21863-e5b6-4678-961b-7a73b623f0b4", media=self.image_upload()),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        incident = Incident.objects.get(id=response.json()["id"])
+        self.assertIsNone(incident.reported_by)
+        self.assertEqual(incident.reporter_session_id, self.client.session["quick_reporter_id"])
+
+    def test_camera_report_requires_coordinates_and_enforces_media_size(self):
+        missing_coordinates = dict(self.payload, latitude="", longitude="", media=self.image_upload())
+        response = self.client.post(self.url, missing_coordinates)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("coordinates", response.json()["errors"])
+
+        with patch("core.views.MAX_INCIDENT_MEDIA_SIZE", 10):
+            oversized = self.client.post(
+                self.url,
+                dict(self.payload, media=self.image_upload()),
+            )
+        self.assertEqual(oversized.status_code, 400)
+        self.assertIn("media", oversized.json()["errors"])
+
+    @patch(
+        "core.views.classify_incident",
+        return_value={"category": "sec", "label": "Security", "confidence_percent": 80.0},
+    )
+    def test_registered_reporter_is_associated_and_media_is_private(self, _classify):
+        reporter = User.objects.create_user(
+            username="quickreporter",
+            email="quickreporter@school.edu",
+            password="SecurePassword456!",
+            student_id="2024-00888",
+            first_name="Quick",
+            last_name="Reporter",
+        )
+        self.client.force_login(reporter)
+        response = self.client.post(self.url, dict(self.payload, media=self.image_upload()))
+        self.assertEqual(response.status_code, 200)
+
+        incident = Incident.objects.get(id=response.json()["id"])
+        self.assertEqual(incident.reported_by, reporter)
+        self.assertEqual(incident.reporter_session_id, "")
+        media_response = self.client.get(response.json()["incident"]["media_url"])
+        self.assertEqual(media_response.status_code, 200)
+        media_response.close()
+
+        another_client = self.client_class()
+        self.assertEqual(another_client.get(response.json()["incident"]["media_url"]).status_code, 404)
+        admin = User.objects.create_user(
+            username="quickadmin",
+            email="quickadmin@school.edu",
+            password="SecurePassword456!",
+            student_id="2024-00889",
+            first_name="Quick",
+            last_name="Admin",
+            role=User.Role.ADMIN,
+        )
+        admin_client = self.client_class()
+        admin_client.force_login(admin)
+        incidents = admin_client.get(reverse("incidents_api")).json()
+        self.assertEqual(incidents[0]["media_url"], response.json()["incident"]["media_url"])
+        self.assertEqual(incidents[0]["media_content_type"], "image/jpeg")

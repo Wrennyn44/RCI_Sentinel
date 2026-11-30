@@ -311,6 +311,30 @@ function openDrawer(id) {
   const reportedAtEl = document.getElementById('drawerReportedAt');
   if (reportedAtEl) reportedAtEl.textContent = inc.reported_at_display || inc.time || '—';
   document.getElementById('drawerDesc').textContent             = inc.desc;
+  const mediaSection = document.getElementById('drawerMediaSection');
+  const mediaLink = document.getElementById('drawerMediaLink');
+  const mediaImage = document.getElementById('drawerMediaImage');
+  const mediaVideo = document.getElementById('drawerMediaVideo');
+  if (mediaSection && mediaLink && mediaImage && mediaVideo) {
+    const hasMedia = Boolean(inc.media_url);
+    mediaSection.hidden = !hasMedia;
+    mediaImage.hidden = true;
+    mediaVideo.hidden = true;
+    mediaImage.removeAttribute('src');
+    mediaVideo.removeAttribute('src');
+    if (hasMedia) {
+      mediaLink.href = inc.media_url;
+      if ((inc.media_content_type || '').startsWith('image/')) {
+        mediaImage.src = inc.media_url;
+        mediaImage.hidden = false;
+      } else if ((inc.media_content_type || '').startsWith('video/')) {
+        mediaVideo.src = inc.media_url;
+        mediaVideo.hidden = false;
+      }
+    } else {
+      mediaLink.removeAttribute('href');
+    }
+  }
 
   const resolveBtn = document.getElementById('drawerResolve');
   if (resolveBtn) {

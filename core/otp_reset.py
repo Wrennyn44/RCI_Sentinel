@@ -15,6 +15,7 @@ from django.shortcuts import redirect, render
 def otp_request(request):
     if request.method == "POST":
         email = request.POST.get("email", "").strip().lower()
+        username = request.POST.get("username", "").strip()
         if not email:
             return redirect("otp_request")
         request.session["reset_email"] = email
@@ -23,9 +24,10 @@ def otp_request(request):
         # 60 segundo ang pagitan, hanggang 5 request kada email
         if count < 5 and cache.add(f"otp_wait:{email}", 1, 60):
             cache.set(f"otp_count:{email}", count + 1, 3600)
-            user = get_user_model().objects.filter(
-                email__iexact=email, is_active=True
-            ).first()
+            users = get_user_model().objects.filter(email__iexact=email, is_active=True)
+            if username:
+                users = users.filter(username__iexact=username)
+            user = users.first()
             logging.warning("OTP: may account = %s", bool(user))
             if user:
                 code = f"{secrets.randbelow(1_000_000):06d}"

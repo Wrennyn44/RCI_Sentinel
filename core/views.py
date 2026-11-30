@@ -19,7 +19,8 @@ from django.contrib.auth import get_user_model
 from .utils import create_audit_log
 import json
 import logging
-from django.http import JsonResponse
+import uuid
+from django.http import FileResponse, JsonResponse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from .models import Incident, Notification, AuditLog
 from django.utils import timezone
@@ -715,9 +716,15 @@ def _classify_and_build_notes(description, selected_category, severity="", initi
     return ml_result, ("\n".join(note_parts) or None)
 
 
-@login_required(login_url="login")
 def report(request):
-    active_incidents = Incident.objects.filter(status=Incident.Status.ACTIVE)
+    can_view_incidents = (
+        request.user.is_authenticated and request.user.role in ["admin", "reporter"]
+    )
+    active_incidents = (
+        Incident.objects.filter(status=Incident.Status.ACTIVE)
+        if can_view_incidents
+        else Incident.objects.none()
+    )
     active_incidents_count = active_incidents.count()
     dashboard_active_incidents = [_serialize_map_incident(inc) for inc in active_incidents]
     return render(request, "report.html", {
@@ -741,21 +748,204 @@ def _parse_coord(raw_value, min_val, max_val, label, errors):
     return round(val, 6)
 
 
-@login_required(login_url="login")
-@require_http_methods(["POST"])
-def report_incident_api(request):
-    if request.user.role not in ["admin", "reporter"]:
-        return JsonResponse({"error": "Unauthorized"}, status=403)
+MAX_INCIDENT_MEDIA_SIZE = 25 * 1024 * 1024
+
+
+def _quick_reporter_session_id(request):
+    reporter_id = request.session.get("quick_reporter_id")
+    if not reporter_id:
+        reporter_id = uuid.uuid4().hex
+        request.session["quick_reporter_id"] = reporter_id
+    return reporter_id
+
+
+def _is_guest_reporter(request):
+    return (
+        not request.user.is_authenticated
+        or (
+            request.user.role == "reporter"
+            and request.user.username == "guest"
+            and not request.user.has_usable_password()
+        )
+    )
+
+
+def _validate_incident_media(uploaded_file):
+    if uploaded_file.size <= 0:
+        return None, "The captured media file is empty."
+    if uploaded_file.size > MAX_INCIDENT_MEDIA_SIZE:
+        return None, "Media must be 25 MB or smaller."
+
+    header = uploaded_file.read(16)
+    uploaded_file.seek(0)
+    signatures = (
+        (header.startswith(b"\xff\xd8\xff"), "image/jpeg", {".jpg", ".jpeg"}),
+        (header.startswith(b"\x89PNG\r\n\x1a\n"), "image/png", {".png"}),
+        (
+            header.startswith(b"RIFF") and header[8:12] == b"WEBP",
+            "image/webp",
+            {".webp"},
+        ),
+        (
+            len(header) >= 8 and header[4:8] == b"ftyp",
+            "video/mp4",
+            {".mp4"},
+        ),
+        (header.startswith(b"\x1a\x45\xdf\xa3"), "video/webm", {".webm"}),
+    )
+    detected = next(
+        ((mime, extensions) for valid, mime, extensions in signatures if valid),
+        None,
+    )
+    if not detected:
+        return None, "Upload a valid JPEG, PNG, WebP, MP4, or WebM file."
+
+    content_type = (uploaded_file.content_type or "").lower()
+    mime_type, extensions = detected
+    extension = os.path.splitext(uploaded_file.name)[1].lower()
+    if content_type not in ("", "application/octet-stream", mime_type):
+        return None, "The media file type does not match its contents."
+    if extension not in extensions:
+        return None, "The media file extension does not match its contents."
+
+    uploaded_file.name = f"evidence{sorted(extensions)[0]}"
+    return mime_type, None
+
+
+def _report_response(incident, message="Incident dispatched and logged successfully."):
+    return JsonResponse({
+        "success": True,
+        "message": message,
+        "id": str(incident.id),
+        "incident": {
+            "id": str(incident.id),
+            "uuid": str(incident.id),
+            "type": incident.category,
+            "categories": incident.categories or [incident.category],
+            "severity": incident.severity,
+            "desc": incident.description,
+            "location": incident.location,
+            "specific_location": incident.specific_location,
+            "latitude": incident.latitude,
+            "longitude": incident.longitude,
+            "building": incident.building,
+            "floor": incident.floor,
+            "room_or_area": incident.room_or_area,
+            "location_description": incident.location_description,
+            "location_method": incident.location_method,
+            "media_url": (
+                f"/api/incidents/{incident.id}/media/" if incident.media.name else ""
+            ),
+            "created_at": incident.created_at.isoformat(),
+            "reported_at_display": timezone.localtime(incident.created_at).strftime(
+                "%b %d, %Y %I:%M %p"
+            ),
+        },
+    })
+
+
+def _same_reporter_for_incident(request, incident, guest_reporter_id):
+    if not _is_guest_reporter(request):
+        return incident.reported_by_id == request.user.id
+    return bool(guest_reporter_id and incident.reporter_session_id == guest_reporter_id)
+
+
+@require_http_methods(["GET"])
+def incident_media(request, incident_uuid):
+    try:
+        incident = Incident.objects.get(id=incident_uuid)
+    except Incident.DoesNotExist:
+        return JsonResponse({"success": False, "error": "Media not found."}, status=404)
+
+    allowed = bool(
+        request.user.is_authenticated
+        and request.user.role == "admin"
+    )
+    if not allowed and not _is_guest_reporter(request):
+        allowed = incident.reported_by_id == request.user.id
+    elif not allowed:
+        allowed = bool(
+            incident.reporter_session_id
+            and request.session.get("quick_reporter_id") == incident.reporter_session_id
+        )
+    if not allowed or not incident.media.name:
+        return JsonResponse({"success": False, "error": "Media not found."}, status=404)
 
     try:
-        payload = json.loads(request.body.decode('utf-8') or '{}')
-    except json.JSONDecodeError:
-        return JsonResponse({"error": "Invalid JSON"}, status=400)
+        response = FileResponse(
+            incident.media.open("rb"),
+            content_type=incident.media_content_type or "application/octet-stream",
+        )
+    except OSError:
+        logger.exception("Unable to read media for incident %s", incident.id)
+        return JsonResponse({"success": False, "error": "Media is unavailable."}, status=404)
+
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Content-Security-Policy"] = "default-src 'none'; media-src 'self'; img-src 'self'; sandbox"
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@require_http_methods(["POST"])
+def report_incident_api(request):
+    if request.user.is_authenticated and request.user.role not in ["admin", "reporter"]:
+        return JsonResponse({"error": "Unauthorized"}, status=403)
+
+    if request.content_type == "application/json":
+        try:
+            payload = json.loads(request.body.decode('utf-8') or '{}')
+        except json.JSONDecodeError:
+            return JsonResponse({"error": "Invalid JSON"}, status=400)
+    elif request.content_type.startswith("multipart/form-data"):
+        payload = request.POST.dict()
+    else:
+        return JsonResponse({"success": False, "error": "Unsupported content type."}, status=415)
+
     if not isinstance(payload, dict):
         return JsonResponse({"success": False, "error": "Invalid JSON payload"}, status=400)
 
+    if request.FILES and (
+        set(request.FILES) != {"media"} or len(request.FILES.getlist("media")) != 1
+    ):
+        return JsonResponse(
+            {"success": False, "errors": {"media": "Upload one media file at a time."}},
+            status=400,
+        )
+    uploaded_media = request.FILES.get("media")
+    media_content_type = ""
+    errors = {}
+    if uploaded_media:
+        media_content_type, media_error = _validate_incident_media(uploaded_media)
+        if media_error:
+            errors["media"] = media_error
+
+    raw_token = str(payload.get("submission_token") or "").strip()
+    submission_token = None
+    if raw_token:
+        try:
+            submission_token = uuid.UUID(raw_token)
+        except ValueError:
+            errors["submission_token"] = "Invalid submission token."
+
+    is_guest_reporter = _is_guest_reporter(request)
+    guest_reporter_id = _quick_reporter_session_id(request) if is_guest_reporter else ""
+    if submission_token:
+        existing = Incident.objects.filter(submission_token=submission_token).first()
+        if existing:
+            if _same_reporter_for_incident(request, existing, guest_reporter_id):
+                return _report_response(existing, "This report was already submitted.")
+            return JsonResponse(
+                {"success": False, "error": "This submission has already been used."},
+                status=409,
+            )
+
     valid_categories = {c for c, _ in Incident.Category.choices}
     raw_categories = payload.get('categories')
+    if isinstance(raw_categories, str):
+        try:
+            raw_categories = json.loads(raw_categories)
+        except json.JSONDecodeError:
+            raw_categories = []
     category = str(payload.get('category') or '').strip()
     categories = []
     if isinstance(raw_categories, list):
@@ -788,16 +978,15 @@ def report_incident_api(request):
 
     severity = str(payload.get('severity') or 'med').strip() or 'med'
 
-    # Photo uploads are not supported by the backend (no storage wired).
-    # The report UI no longer sends them; reject them explicitly if present.
     if payload.get('photos'):
         return JsonResponse({"success": False, "error": "Photo uploads are not supported."}, status=400)
 
-    errors = {}
     latitude = _parse_coord(payload.get('latitude'), -90.0, 90.0, "Latitude", errors)
     longitude = _parse_coord(payload.get('longitude'), -180.0, 180.0, "Longitude", errors)
     if (latitude is None) != (longitude is None):
         errors['coordinates'] = 'Both latitude and longitude are required when coordinates are provided.'
+    elif uploaded_media and latitude is None:
+        errors['coordinates'] = 'Camera reports require both latitude and longitude.'
 
     if not category:
         errors['category'] = 'Incident type is required.'
@@ -849,7 +1038,11 @@ def report_incident_api(request):
             location_description=location_description,
             location_method=location_method,
             operator_notes=operator_notes,
-            reported_by=request.user,
+            reported_by=request.user if not is_guest_reporter else None,
+            reporter_session_id=guest_reporter_id,
+            submission_token=submission_token,
+            media=uploaded_media or "",
+            media_content_type=media_content_type,
             status=Incident.Status.ACTIVE,
         )
 
@@ -877,39 +1070,30 @@ def report_incident_api(request):
                 "ml_confidence": ml_result.get("confidence_percent"),
             }
         )
+    except IntegrityError:
+        if submission_token:
+            existing = Incident.objects.filter(submission_token=submission_token).first()
+            if existing and _same_reporter_for_incident(
+                request, existing, guest_reporter_id
+            ):
+                return _report_response(existing, "This report was already submitted.")
+        logger.exception("Unable to create incident report")
+        return JsonResponse({"success": False, "error": "Unable to save the incident. Please try again."}, status=500)
     except Exception:
+        logger.exception("Unable to create incident report")
         return JsonResponse({"success": False, "error": "Unable to save the incident. Please try again."}, status=500)
 
-    return JsonResponse({
-        "success": True,
-        "message": "Incident dispatched and logged successfully.",
-        "id": str(inc.id),
-        "incident": {
-            "id": str(inc.id),
-            "uuid": str(inc.id),
-            "type": inc.category,
-            "categories": inc.categories or [inc.category],
-            "severity": inc.severity,
-            "desc": inc.description,
-            "location": inc.location,
-            "specific_location": inc.specific_location,
-            "latitude": inc.latitude,
-            "longitude": inc.longitude,
-            "building": inc.building,
-            "floor": inc.floor,
-            "room_or_area": inc.room_or_area,
-            "location_description": inc.location_description,
-            "location_method": inc.location_method,
-            "created_at": inc.created_at.isoformat(),
-            "reported_at_display": timezone.localtime(inc.created_at).strftime("%b %d, %Y %I:%M %p"),
-            "ml_category": ml_result.get("category"),
-            "ml_label": ml_result.get("label"),
-            "ml_confidence": ml_result.get("confidence_percent"),
-            "ml_available": bool(ml_result.get("category")),
-        }
+    response = _report_response(inc)
+    body = json.loads(response.content)
+    body["incident"].update({
+        "ml_category": ml_result.get("category"),
+        "ml_label": ml_result.get("label"),
+        "ml_confidence": ml_result.get("confidence_percent"),
+        "ml_available": bool(ml_result.get("category")),
     })
+    return JsonResponse(body)
 
-@login_required(login_url="login")
+
 @require_http_methods(["POST"])
 def classify_incident_api(request):
     """Classify an incident description without creating an incident record."""
@@ -1023,6 +1207,8 @@ def incidents_api(request):
             'room_or_area': inc.room_or_area or '',
             'location_description': inc.location_description or '',
             'location_method': inc.location_method or '',
+            'media_url': f"/api/incidents/{inc.id}/media/" if inc.media.name else '',
+            'media_content_type': inc.media_content_type,
             'time': timezone.localtime(inc.created_at).strftime('%H:%M'),
             'reported_at_display': timezone.localtime(inc.created_at).strftime('%b %d, %Y %I:%M %p'),
             'timeRaw': int(inc.created_at.timestamp() * 1000),
