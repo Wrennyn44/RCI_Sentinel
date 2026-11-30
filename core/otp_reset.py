@@ -38,8 +38,8 @@ def otp_request(request):
                 try:
                     send_mail(
                         "Sentinel RCI password reset code",
-                        f"Ang code mo ay {code}. Valid ito sa loob ng 10 minuto. "
-                        "Kung hindi ikaw ang humiling, balewalain ito.",
+                        f"Your Code is {code}. Valid ito sa loob ng 10 minuto. "
+                        "Kung hindi ito saiyo, Pakawalan mo na",
                         None,
                         [user.email],
                     )
