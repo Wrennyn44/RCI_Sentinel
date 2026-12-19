@@ -13,6 +13,7 @@ from cryptography.fernet import Fernet
 # =========================
 class User(AbstractUser):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    supabase_user_id = models.UUIDField(blank=True, null=True, unique=True)
     student_id = models.CharField(max_length=20, unique=True)
     email = models.EmailField("email address", unique=True)
     first_name = models.CharField(max_length=30)

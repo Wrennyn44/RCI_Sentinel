@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import include, path
 from django.views.generic import RedirectView
 
 from core import views
@@ -6,6 +6,7 @@ from . import otp_reset
 
 
 urlpatterns = [
+    path("api/v1/", include("core.api_urls")),
     path("", views.landing_page, name="landing"),
     path("login/", views.UserLoginView.as_view(), name="login"),
     path("guest-login/", views.guest_login, name="guest_login"),
