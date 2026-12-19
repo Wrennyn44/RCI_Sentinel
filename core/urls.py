@@ -1,5 +1,4 @@
 from django.urls import include, path
-from django.views.generic import RedirectView
 
 from core import views
 from . import otp_reset
@@ -12,7 +11,7 @@ urlpatterns = [
     path("guest-login/", views.guest_login, name="guest_login"),
     path("register/", views.register, name="register"),
     path("logout/", views.logout_view, name="logout"),
-    path("password-reset/", RedirectView.as_view(pattern_name="otp_request"), name="password_reset"),
+    path("password-reset/", views.SentinelPasswordResetView.as_view(), name="password_reset"),
     path("password-reset/done/", views.SentinelPasswordResetDoneView.as_view(), name="password_reset_done"),
     path("reset/<uidb64>/<token>/", views.SentinelPasswordResetConfirmView.as_view(), name="password_reset_confirm"),
     path("reset/done/", views.SentinelPasswordResetCompleteView.as_view(), name="password_reset_complete"),
